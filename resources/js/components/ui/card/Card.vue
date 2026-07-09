@@ -12,7 +12,7 @@ const props = defineProps<{
     data-slot="card"
     :class="
       cn(
-        'bg-card text-card-foreground flex flex-col gap-6 rounded-xl border py-6 shadow-sm',
+        'bg-card/88 text-card-foreground flex flex-col gap-6 rounded-3xl border border-border/80 py-6 backdrop-blur-sm',
         props.class,
       )
     "

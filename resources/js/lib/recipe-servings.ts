@@ -42,9 +42,7 @@ export function formatScaledAmount(value: number): string {
         Math.round((value + Number.EPSILON) * 10 ** DISPLAY_PRECISION) /
         10 ** DISPLAY_PRECISION;
 
-    return roundedValue
-        .toFixed(DISPLAY_PRECISION)
-        .replace(/\.?0+$/, '');
+    return roundedValue.toFixed(DISPLAY_PRECISION).replace(/\.?0+$/, '');
 }
 
 export function scaleIngredientAmount(

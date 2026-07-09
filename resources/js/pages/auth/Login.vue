@@ -22,14 +22,14 @@ defineProps<{
 
 <template>
     <AuthBase
-        title="Log in to your account"
-        description="Enter your email and password below to log in"
+        title="Sign in to your kitchen"
+        description="Use your email and password to open your recipe workspace."
     >
         <Head title="Log in" />
 
         <div
             v-if="status"
-            class="mb-4 text-center text-sm font-medium text-green-600"
+            class="mb-4 rounded-2xl border border-emerald-200/70 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700"
         >
             {{ status }}
         </div>
@@ -51,7 +51,7 @@ defineProps<{
                         autofocus
                         :tabindex="1"
                         autocomplete="email"
-                        placeholder="email@example.com"
+                        placeholder="cook@example.com"
                     />
                     <InputError :message="errors.email" />
                 </div>
@@ -88,18 +88,18 @@ defineProps<{
 
                 <Button
                     type="submit"
-                    class="mt-4 w-full"
+                    class="mt-2 h-11 w-full"
                     :tabindex="4"
                     :disabled="processing"
                     data-test="login-button"
                 >
                     <Spinner v-if="processing" />
-                    Log in
+                    Sign in
                 </Button>
             </div>
 
             <div
-                class="text-center text-sm text-muted-foreground"
+                class="rounded-2xl border border-border/60 bg-card/55 px-4 py-3 text-center text-sm text-muted-foreground"
                 v-if="canRegister"
             >
                 Don't have an account?
