@@ -1,9 +1,14 @@
-import type { RecipeStatus, RecipeVisibility } from './recipe';
+import type {
+    RecipePrimaryImage,
+    RecipeStatus,
+    RecipeVisibility,
+} from './recipe';
 
 export type CookbookListItem = {
     id: number;
     name: string;
     recipes_count: number;
+    cover_images: RecipePrimaryImage[];
     updated_at: string;
 };
 
@@ -15,6 +20,7 @@ export type CookbookRecipeListItem = {
     visibility: RecipeVisibility;
     ingredients_count: number;
     steps_count: number;
+    primary_image: RecipePrimaryImage | null;
     updated_at: string;
 };
 

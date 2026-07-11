@@ -3,17 +3,23 @@ import AppLogoIcon from '@/components/AppLogoIcon.vue';
 </script>
 
 <template>
-    <div
-        class="flex aspect-square size-9 items-center justify-center rounded-2xl border border-sidebar-border/70 bg-sidebar-primary text-sidebar-primary-foreground"
-    >
-        <AppLogoIcon
-            class="size-5 fill-current text-sidebar-primary-foreground"
-        />
-    </div>
-    <div class="ml-1 grid flex-1 text-left text-sm">
+    <span class="flex items-center gap-3">
         <span
-            class="mb-0.5 truncate leading-tight font-semibold tracking-[0.08em] uppercase"
-            >Cookbook</span
+            class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-foreground text-background shadow-sm sm:size-10"
         >
-    </div>
+            <AppLogoIcon class="size-5" />
+        </span>
+        <span class="hidden min-w-0 leading-none sm:block">
+            <span
+                class="block font-display text-xl leading-[0.95] font-bold tracking-[-0.035em]"
+            >
+                Cookbook
+            </span>
+            <span
+                class="mt-1.5 block text-[0.58rem] leading-none font-bold tracking-[0.19em] text-muted-foreground uppercase"
+            >
+                Made to cook from
+            </span>
+        </span>
+    </span>
 </template>

@@ -22,8 +22,8 @@ defineProps<{
 
 <template>
     <AuthBase
-        title="Sign in to your kitchen"
-        description="Use your email and password to open your recipe workspace."
+        title="Welcome back"
+        description="Sign in to pick up where you left off in the kitchen."
     >
         <Head title="Log in" />
 
@@ -38,7 +38,7 @@ defineProps<{
             v-bind="store.form()"
             :reset-on-success="['password']"
             v-slot="{ errors, processing }"
-            class="flex flex-col gap-6"
+            class="flex flex-col gap-7"
         >
             <div class="grid gap-6">
                 <div class="grid gap-2">
@@ -99,7 +99,7 @@ defineProps<{
             </div>
 
             <div
-                class="rounded-2xl border border-border/60 bg-card/55 px-4 py-3 text-center text-sm text-muted-foreground"
+                class="text-center text-sm text-muted-foreground"
                 v-if="canRegister"
             >
                 Don't have an account?

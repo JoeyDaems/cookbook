@@ -50,7 +50,9 @@ const cancelHref = computed(() =>
         : RecipeController.index(),
 );
 
-const hasExistingImage = computed(() => props.recipe?.primary_image !== null);
+const hasExistingImage = computed(
+    () => (props.recipe?.primary_image ?? null) !== null,
+);
 
 const imagePreview = computed(() => {
     if (temporaryImageUrl.value !== null) {
@@ -277,10 +279,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <form class="space-y-6" @submit.prevent="submit">
-        <Card>
+    <form class="space-y-0" @submit.prevent="submit">
+        <Card
+            class="rounded-none border-x-0 border-t-0 bg-transparent py-10 shadow-none backdrop-blur-none"
+        >
             <CardHeader>
-                <CardTitle>Basics</CardTitle>
+                <CardTitle class="font-display text-2xl font-bold"
+                    >The essentials</CardTitle
+                >
                 <CardDescription>
                     Start with the title and a few details so the recipe is easy
                     to scan later.
@@ -304,7 +310,7 @@ onBeforeUnmount(() => {
                         id="description"
                         v-model="form.description"
                         rows="4"
-                        class="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:ring-destructive/40"
+                        class="w-full rounded-xl border border-input bg-card/55 px-3.5 py-3 text-sm transition-[border-color,background-color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:bg-card focus-visible:ring-3 focus-visible:ring-ring/15 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/25"
                         placeholder="Short notes, flavor profile, or when you like to make it"
                     />
                     <InputError :message="form.errors.description" />
@@ -354,7 +360,7 @@ onBeforeUnmount(() => {
                         <select
                             id="status"
                             v-model="form.status"
-                            class="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:ring-destructive/40"
+                            class="h-11 w-full rounded-xl border border-input bg-card/55 px-3.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15 dark:bg-input/25"
                         >
                             <option value="draft">Draft</option>
                             <option value="published">Published</option>
@@ -367,7 +373,7 @@ onBeforeUnmount(() => {
                         <select
                             id="visibility"
                             v-model="form.visibility"
-                            class="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:ring-destructive/40"
+                            class="h-11 w-full rounded-xl border border-input bg-card/55 px-3.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15 dark:bg-input/25"
                         >
                             <option value="private">Private</option>
                             <option value="public">Public</option>
@@ -378,16 +384,22 @@ onBeforeUnmount(() => {
             </CardContent>
         </Card>
 
-        <Card>
+        <Card
+            class="rounded-none border-x-0 border-t-0 bg-transparent py-10 shadow-none backdrop-blur-none"
+        >
             <CardHeader>
-                <CardTitle>Image</CardTitle>
+                <CardTitle class="font-display text-2xl font-bold"
+                    >A photo worth finding</CardTitle
+                >
                 <CardDescription>
                     Upload a primary image that can later be reused on public
                     recipe pages and cards.
                 </CardDescription>
             </CardHeader>
             <CardContent class="grid gap-6 lg:grid-cols-[minmax(0,320px)_1fr]">
-                <div class="overflow-hidden rounded-xl border bg-muted/40">
+                <div
+                    class="overflow-hidden rounded-[1.5rem] border border-border/70 bg-muted/40"
+                >
                     <div
                         class="aspect-[4/3] w-full"
                         :class="
@@ -420,7 +432,7 @@ onBeforeUnmount(() => {
                             ref="imageInput"
                             type="file"
                             accept="image/jpeg,image/png,image/webp"
-                            class="flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm file:mr-3 file:border-0 file:bg-transparent file:p-0 file:text-sm file:font-medium focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                            class="flex h-11 w-full rounded-xl border border-input bg-card/55 px-3.5 py-2 text-sm file:mr-3 file:border-0 file:bg-transparent file:p-0 file:text-sm file:font-semibold focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15"
                             @change="handleImageChange"
                         />
                         <p class="text-sm text-muted-foreground">
@@ -510,9 +522,13 @@ onBeforeUnmount(() => {
             </CardContent>
         </Card>
 
-        <Card>
+        <Card
+            class="rounded-none border-x-0 border-t-0 bg-transparent py-10 shadow-none backdrop-blur-none"
+        >
             <CardHeader>
-                <CardTitle>Cookbooks</CardTitle>
+                <CardTitle class="font-display text-2xl font-bold"
+                    >File it for later</CardTitle
+                >
                 <CardDescription>
                     Add this recipe to any number of cookbooks. You can change
                     the selection later.
@@ -540,7 +556,7 @@ onBeforeUnmount(() => {
                         v-for="cookbook in availableCookbooks"
                         :key="cookbook.id"
                         :for="`cookbook-${cookbook.id}`"
-                        class="flex items-start gap-3 rounded-lg border p-4 text-sm"
+                        class="flex cursor-pointer items-start gap-3 rounded-xl border border-border/70 bg-card/45 p-4 text-sm transition-colors hover:bg-secondary/55 has-checked:border-primary/35 has-checked:bg-primary/6"
                     >
                         <input
                             :id="`cookbook-${cookbook.id}`"
@@ -557,12 +573,16 @@ onBeforeUnmount(() => {
             </CardContent>
         </Card>
 
-        <Card>
+        <Card
+            class="rounded-none border-x-0 border-t-0 bg-transparent py-10 shadow-none backdrop-blur-none"
+        >
             <CardHeader
                 class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
             >
                 <div class="space-y-1">
-                    <CardTitle>Ingredients</CardTitle>
+                    <CardTitle class="font-display text-2xl font-bold"
+                        >Ingredients</CardTitle
+                    >
                     <CardDescription>
                         Add each ingredient as its own row. Keep the names human
                         and readable.
@@ -579,7 +599,7 @@ onBeforeUnmount(() => {
                 <div
                     v-for="(ingredient, index) in form.ingredients"
                     :key="`ingredient-${index}`"
-                    class="space-y-4 rounded-lg border p-4"
+                    class="space-y-4 border-b border-border/75 py-5 last:border-b-0"
                 >
                     <div
                         class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between"
@@ -668,12 +688,16 @@ onBeforeUnmount(() => {
             </CardContent>
         </Card>
 
-        <Card>
+        <Card
+            class="rounded-none border-x-0 border-t-0 bg-transparent py-10 shadow-none backdrop-blur-none"
+        >
             <CardHeader
                 class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
             >
                 <div class="space-y-1">
-                    <CardTitle>Steps</CardTitle>
+                    <CardTitle class="font-display text-2xl font-bold"
+                        >Method</CardTitle
+                    >
                     <CardDescription>
                         Write short instructions in the order you cook them.
                     </CardDescription>
@@ -689,11 +713,11 @@ onBeforeUnmount(() => {
                 <div
                     v-for="(step, index) in form.steps"
                     :key="`step-${index}`"
-                    class="space-y-3 rounded-lg border p-4"
+                    class="space-y-3 border-b border-border/75 py-5 last:border-b-0"
                 >
                     <div class="flex items-center justify-between gap-4">
-                        <h3 class="text-sm font-medium">
-                            Step {{ index + 1 }}
+                        <h3 class="font-display text-xl font-bold text-primary">
+                            {{ String(index + 1).padStart(2, '0') }}
                         </h3>
                         <Button
                             type="button"
@@ -714,7 +738,7 @@ onBeforeUnmount(() => {
                             :id="`step-instruction-${index}`"
                             v-model="step.instruction"
                             rows="4"
-                            class="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:ring-destructive/40"
+                            class="w-full rounded-xl border border-input bg-card/55 px-3.5 py-3 text-sm leading-6 transition-[border-color,background-color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:bg-card focus-visible:ring-3 focus-visible:ring-ring/15 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/25"
                             placeholder="Heat the olive oil and cook the garlic until fragrant"
                         />
                         <InputError
@@ -725,7 +749,9 @@ onBeforeUnmount(() => {
             </CardContent>
         </Card>
 
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div
+            class="sticky bottom-0 z-20 -mx-4 flex flex-col gap-3 border-t border-border/80 bg-background/92 px-4 py-4 backdrop-blur-xl sm:flex-row sm:items-center md:-mx-6 md:px-6"
+        >
             <Button
                 type="submit"
                 :disabled="form.processing || isPreparingImage"

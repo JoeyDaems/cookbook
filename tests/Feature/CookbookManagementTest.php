@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Cookbook;
 use App\Models\Recipe;
+use App\Models\RecipeImage;
 use App\Models\RecipeIngredient;
 use App\Models\RecipeStep;
 use App\Models\User;
@@ -138,6 +139,9 @@ class CookbookManagementTest extends TestCase
             ]);
 
         $cookbook->recipes()->attach($recipe);
+        RecipeImage::factory()->for($recipe)->create([
+            'alt' => 'Braised beef in a shallow bowl',
+        ]);
 
         $this->actingAs($user)
             ->get(route('cookbooks.show', $cookbook))
@@ -147,6 +151,29 @@ class CookbookManagementTest extends TestCase
                 ->where('cookbook.name', 'Weekend Projects')
                 ->has('cookbook.recipes', 1)
                 ->where('cookbook.recipes.0.title', 'Braised Beef')
+                ->where('cookbook.recipes.0.primary_image.alt', 'Braised beef in a shallow bowl')
+            );
+    }
+
+    public function test_cookbook_index_includes_cover_images_from_linked_recipes()
+    {
+        $user = User::factory()->create();
+        $cookbook = Cookbook::factory()->for($user)->create();
+        $recipe = Recipe::factory()->for($user)->create();
+
+        RecipeImage::factory()->for($recipe)->create([
+            'alt' => 'Tomato pasta with basil',
+        ]);
+
+        $cookbook->recipes()->attach($recipe);
+
+        $this->actingAs($user)
+            ->get(route('cookbooks.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('cookbooks', 1)
+                ->has('cookbooks.0.cover_images', 1)
+                ->where('cookbooks.0.cover_images.0.alt', 'Tomato pasta with basil')
             );
     }
 

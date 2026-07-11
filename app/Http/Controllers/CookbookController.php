@@ -6,9 +6,11 @@ use App\Http\Requests\StoreCookbookRequest;
 use App\Http\Requests\UpdateCookbookRequest;
 use App\Models\Cookbook;
 use App\Models\Recipe;
+use App\Models\RecipeImage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -20,6 +22,7 @@ class CookbookController extends Controller
 
         $cookbooks = $request->user()
             ->cookbooks()
+            ->with('recipes.primaryImage')
             ->withCount('recipes')
             ->latest('updated_at')
             ->get()
@@ -27,6 +30,12 @@ class CookbookController extends Controller
                 'id' => $cookbook->id,
                 'name' => $cookbook->name,
                 'recipes_count' => $cookbook->recipes_count,
+                'cover_images' => $cookbook->recipes
+                    ->map(fn (Recipe $recipe): ?array => $this->imageData($recipe->primaryImage, $recipe->title))
+                    ->filter()
+                    ->take(3)
+                    ->values()
+                    ->all(),
                 'updated_at' => $cookbook->updated_at,
             ])
             ->all();
@@ -68,6 +77,7 @@ class CookbookController extends Controller
 
         $cookbook->load([
             'recipes' => fn ($query) => $query
+                ->with('primaryImage')
                 ->withCount(['ingredients', 'steps'])
                 ->latest('updated_at'),
         ]);
@@ -135,6 +145,7 @@ class CookbookController extends Controller
                     'visibility' => $recipe->visibility,
                     'ingredients_count' => $recipe->ingredients_count,
                     'steps_count' => $recipe->steps_count,
+                    'primary_image' => $this->imageData($recipe->primaryImage, $recipe->title),
                     'updated_at' => $recipe->updated_at,
                 ])
                 ->all(),
@@ -145,6 +156,7 @@ class CookbookController extends Controller
     {
         return $request->user()
             ->recipes()
+            ->with('primaryImage')
             ->withCount(['ingredients', 'steps'])
             ->latest('updated_at')
             ->get()
@@ -156,8 +168,34 @@ class CookbookController extends Controller
                 'visibility' => $recipe->visibility,
                 'ingredients_count' => $recipe->ingredients_count,
                 'steps_count' => $recipe->steps_count,
+                'primary_image' => $this->imageData($recipe->primaryImage, $recipe->title),
                 'updated_at' => $recipe->updated_at,
             ])
             ->all();
+    }
+
+    private function imageData(?RecipeImage $image, string $fallbackAlt): ?array
+    {
+        if ($image === null) {
+            return null;
+        }
+
+        return [
+            'id' => $image->id,
+            'url' => $this->storageUrl($image->disk, $image->path),
+            'thumb_url' => $this->storageUrl($image->disk, $image->thumb_path),
+            'alt' => $image->alt ?: $fallbackAlt,
+            'width' => $image->width,
+            'height' => $image->height,
+        ];
+    }
+
+    private function storageUrl(string $disk, string $path): string
+    {
+        if ($disk === 'public') {
+            return '/storage/'.ltrim($path, '/');
+        }
+
+        return Storage::disk($disk)->url($path);
     }
 }

@@ -37,21 +37,25 @@ const breadcrumbs: BreadcrumbItem[] = [
     <Head :title="`Edit ${cookbook.name}`" />
 
     <AppLayout :breadcrumbs="breadcrumbs">
-        <div class="flex flex-1 flex-col gap-6 p-4 md:p-6">
+        <div
+            class="page-enter mx-auto flex w-full max-w-4xl flex-1 flex-col px-4 py-8 sm:px-6 lg:py-12"
+        >
             <section
-                class="grid gap-5 rounded-[2rem] border border-border/70 bg-background/78 p-6 lg:grid-cols-[minmax(0,1fr)_auto]"
+                class="grid gap-5 border-b border-border/80 pb-9 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end"
             >
                 <div class="space-y-2">
                     <p
-                        class="text-[0.68rem] font-semibold tracking-[0.24em] text-muted-foreground uppercase"
+                        class="text-xs font-bold tracking-[0.22em] text-primary uppercase"
                     >
                         Cookbook editor
                     </p>
-                    <h1 class="text-3xl font-semibold tracking-tight">
+                    <h1
+                        class="font-display text-5xl font-bold tracking-[-0.045em] sm:text-6xl"
+                    >
                         Edit {{ cookbook.name }}
                     </h1>
                     <p
-                        class="max-w-2xl text-sm leading-6 text-muted-foreground"
+                        class="max-w-2xl text-base leading-7 text-muted-foreground"
                     >
                         Adjust the collection name and swap recipes in or out as
                         the set evolves.

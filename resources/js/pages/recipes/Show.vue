@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import {
+    BookMarked,
+    ChefHat,
+    Clock3,
+    Minus,
+    Pencil,
+    Plus,
+    Trash2,
+    Users,
+} from 'lucide-vue-next';
+import { computed, ref } from 'vue';
 import CookbookController from '@/actions/App/Http/Controllers/CookbookController';
 import RecipeController from '@/actions/App/Http/Controllers/RecipeController';
 import { Button } from '@/components/ui/button';
@@ -17,9 +27,6 @@ const props = defineProps<Props>();
 const minimumServings = 1;
 const maximumServings = 99;
 const selectedServings = ref<number | null>(props.recipe.servings);
-const headerCard = ref<HTMLElement | null>(null);
-const headerImageHeight = ref<number | null>(null);
-let headerResizeObserver: ResizeObserver | null = null;
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -42,12 +49,6 @@ function destroyRecipe(): void {
     router.visit(action.url, {
         method: action.method,
     });
-}
-
-function formatDate(value: string): string {
-    return new Intl.DateTimeFormat(undefined, {
-        dateStyle: 'medium',
-    }).format(new Date(value));
 }
 
 function totalMinutes(): number | null {
@@ -114,408 +115,321 @@ function setSelectedServings(value: number): void {
         maximumServings,
     );
 }
-
-function syncHeaderImageHeight(): void {
-    if (typeof window === 'undefined') {
-        return;
-    }
-
-    if (window.innerWidth < 1280 || headerCard.value === null) {
-        headerImageHeight.value = null;
-
-        return;
-    }
-
-    headerImageHeight.value = Math.round(headerCard.value.offsetHeight);
-}
-
-onMounted(() => {
-    syncHeaderImageHeight();
-
-    if (headerCard.value !== null) {
-        headerResizeObserver = new ResizeObserver(() => {
-            syncHeaderImageHeight();
-        });
-        headerResizeObserver.observe(headerCard.value);
-    }
-
-    window.addEventListener('resize', syncHeaderImageHeight);
-});
-
-onBeforeUnmount(() => {
-    headerResizeObserver?.disconnect();
-    window.removeEventListener('resize', syncHeaderImageHeight);
-});
 </script>
 
 <template>
     <Head :title="recipe.title" />
 
     <AppLayout :breadcrumbs="breadcrumbs">
-        <div class="flex flex-1 flex-col gap-6 p-4 md:p-6">
-            <div
-                class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem] xl:items-start"
+        <div
+            class="page-enter flex flex-1 flex-col px-4 py-6 sm:px-6 lg:px-8 lg:py-10"
+        >
+            <section
+                class="overflow-hidden rounded-[2rem] border border-border/70 bg-card/70 shadow-[0_32px_80px_-62px_rgba(32,40,31,0.75)] lg:grid lg:min-h-[32rem] lg:grid-cols-[1.08fr_0.92fr]"
             >
-                <section
-                    ref="headerCard"
-                    class="grid gap-5 rounded-[2rem] border border-border/70 bg-background/78 p-6"
-                >
-                    <div
-                        class="flex flex-wrap items-start justify-between gap-4"
-                    >
-                        <div class="space-y-4">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span
-                                    class="rounded-full border border-primary/20 bg-primary/14 px-3 py-1 text-xs font-medium tracking-[0.14em] uppercase"
-                                >
-                                    {{ recipe.status }}
-                                </span>
-                                <span
-                                    class="rounded-full border border-border/60 bg-card/70 px-3 py-1 text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase"
-                                >
-                                    {{ recipe.visibility }}
-                                </span>
-                            </div>
-
-                            <div class="space-y-2">
-                                <p
-                                    class="text-[0.68rem] font-semibold tracking-[0.24em] text-muted-foreground uppercase"
-                                >
-                                    Recipe details
-                                </p>
-                                <h1
-                                    class="text-3xl font-semibold tracking-tight"
-                                >
-                                    {{ recipe.title }}
-                                </h1>
-                                <p
-                                    class="max-w-3xl text-sm leading-6 text-muted-foreground"
-                                >
-                                    {{
-                                        recipe.description ||
-                                        'No description yet. Add notes when you want more context for the next time you cook it.'
-                                    }}
-                                </p>
-                            </div>
+                <div class="flex flex-col justify-between p-7 sm:p-10 lg:p-12">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span
+                                class="rounded-full bg-secondary px-3 py-1.5 text-[0.65rem] font-bold tracking-[0.14em] text-secondary-foreground uppercase"
+                            >
+                                {{
+                                    recipe.status === 'published'
+                                        ? 'Ready to cook'
+                                        : 'Draft recipe'
+                                }}
+                            </span>
+                            <span
+                                class="text-[0.65rem] font-bold tracking-[0.14em] text-muted-foreground uppercase"
+                            >
+                                {{ recipe.visibility }}
+                            </span>
                         </div>
 
-                        <div class="flex flex-wrap gap-3 xl:justify-end">
-                            <Button variant="outline" as-child>
+                        <h1
+                            class="mt-7 max-w-3xl font-display text-5xl leading-[0.96] font-bold tracking-[-0.055em] sm:text-6xl xl:text-7xl"
+                        >
+                            {{ recipe.title }}
+                        </h1>
+                        <p
+                            class="mt-6 max-w-2xl text-base leading-7 text-muted-foreground"
+                        >
+                            {{
+                                recipe.description ||
+                                'A recipe in progress. Add a short note about what makes it worth cooking again.'
+                            }}
+                        </p>
+                    </div>
+
+                    <div class="mt-10">
+                        <dl
+                            class="grid max-w-2xl grid-cols-2 gap-x-6 gap-y-5 border-y border-border/80 py-5 sm:grid-cols-4"
+                        >
+                            <div>
+                                <dt
+                                    class="flex items-center gap-1.5 text-xs text-muted-foreground"
+                                >
+                                    <Clock3 class="size-3.5" />
+                                    Prep
+                                </dt>
+                                <dd class="mt-1 text-sm font-bold">
+                                    {{
+                                        recipe.prep_minutes !== null
+                                            ? `${recipe.prep_minutes} min`
+                                            : '—'
+                                    }}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt
+                                    class="flex items-center gap-1.5 text-xs text-muted-foreground"
+                                >
+                                    <ChefHat class="size-3.5" />
+                                    Cook
+                                </dt>
+                                <dd class="mt-1 text-sm font-bold">
+                                    {{
+                                        recipe.cook_minutes !== null
+                                            ? `${recipe.cook_minutes} min`
+                                            : '—'
+                                    }}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt
+                                    class="flex items-center gap-1.5 text-xs text-muted-foreground"
+                                >
+                                    <Clock3 class="size-3.5" />
+                                    Total
+                                </dt>
+                                <dd class="mt-1 text-sm font-bold">
+                                    {{
+                                        totalMinutes() !== null
+                                            ? `${totalMinutes()} min`
+                                            : '—'
+                                    }}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt
+                                    class="flex items-center gap-1.5 text-xs text-muted-foreground"
+                                >
+                                    <Users class="size-3.5" />
+                                    Serves
+                                </dt>
+                                <dd class="mt-1 text-sm font-bold">
+                                    {{ recipe.servings ?? '—' }}
+                                </dd>
+                            </div>
+                        </dl>
+
+                        <div class="mt-6 flex flex-wrap gap-3">
+                            <Button as-child>
                                 <Link :href="RecipeController.edit(recipe.id)">
+                                    <Pencil class="size-4" />
                                     Edit recipe
                                 </Link>
                             </Button>
-                            <Button
-                                variant="destructive"
-                                @click="destroyRecipe"
-                            >
-                                Delete recipe
+                            <Button variant="ghost" @click="destroyRecipe">
+                                <Trash2 class="size-4" />
+                                Delete
                             </Button>
                         </div>
                     </div>
+                </div>
 
-                    <div class="flex flex-wrap gap-3 text-sm">
-                        <div
-                            class="rounded-full border border-border/70 bg-card/70 px-4 py-2"
-                        >
-                            {{ recipe.ingredients.length }} ingredients
-                        </div>
-                        <div
-                            class="rounded-full border border-border/70 bg-card/70 px-4 py-2"
-                        >
-                            {{ recipe.steps.length }} steps
-                        </div>
-                        <div
-                            class="rounded-full border border-border/70 bg-card/70 px-4 py-2"
-                        >
-                            {{
-                                totalMinutes() !== null
-                                    ? `${totalMinutes()} min total`
-                                    : 'Time not set'
-                            }}
-                        </div>
-                    </div>
-                </section>
-
-                <section
-                    v-if="recipe.primary_image"
-                    class="overflow-hidden rounded-[2rem] border border-border/70 bg-card/80 xl:sticky xl:top-24 xl:self-start"
-                    :style="
-                        headerImageHeight !== null
-                            ? { height: `${headerImageHeight}px` }
-                            : undefined
-                    "
+                <div
+                    class="relative min-h-80 overflow-hidden bg-secondary lg:min-h-full"
                 >
                     <img
+                        v-if="recipe.primary_image"
                         :src="recipe.primary_image.url"
                         :alt="recipe.primary_image.alt"
-                        class="h-56 w-full object-cover md:h-64 xl:h-full"
+                        class="absolute inset-0 h-full w-full object-cover transition-transform duration-700 hover:scale-[1.025]"
                     />
-                </section>
-            </div>
-
-            <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
-                <div class="grid gap-6">
-                    <section
-                        class="rounded-[2rem] border border-border/70 bg-background/74 p-6"
+                    <div
+                        v-else
+                        class="absolute inset-0 flex items-center justify-center overflow-hidden bg-[linear-gradient(145deg,#52664e,#8a7355)]"
                     >
-                        <div class="mb-5 space-y-1">
-                            <h2 class="text-xl font-semibold tracking-tight">
-                                Ingredients
-                            </h2>
-                            <p class="text-sm text-muted-foreground">
-                                {{ recipe.ingredients.length }} items, scaled to
-                                the current servings value.
-                            </p>
+                        <ChefHat class="size-44 text-white/15" />
+                        <div
+                            class="absolute inset-6 rounded-[1.5rem] border border-white/15"
+                        />
+                    </div>
+                </div>
+            </section>
+
+            <div
+                class="mt-12 grid gap-12 xl:grid-cols-[23rem_minmax(0,1fr)] xl:items-start"
+            >
+                <aside class="grid gap-8 xl:sticky xl:top-30">
+                    <section>
+                        <div
+                            class="flex items-end justify-between gap-4 border-b border-border pb-4"
+                        >
+                            <div>
+                                <p
+                                    class="text-[0.65rem] font-bold tracking-[0.18em] text-primary uppercase"
+                                >
+                                    Gather
+                                </p>
+                                <h2
+                                    class="mt-1 font-display text-3xl font-bold"
+                                >
+                                    Ingredients
+                                </h2>
+                            </div>
+
+                            <div
+                                v-if="canAdjustServings"
+                                class="flex items-center gap-1"
+                            >
+                                <Button
+                                    variant="outline"
+                                    size="icon-sm"
+                                    :disabled="
+                                        selectedServings === minimumServings
+                                    "
+                                    aria-label="Decrease servings"
+                                    @click="
+                                        setSelectedServings(
+                                            (selectedServings ??
+                                                minimumServings) - 1,
+                                        )
+                                    "
+                                >
+                                    <Minus class="size-3.5" />
+                                </Button>
+                                <Input
+                                    v-model="servingsInput"
+                                    type="number"
+                                    min="1"
+                                    max="99"
+                                    inputmode="numeric"
+                                    aria-label="Servings"
+                                    class="h-8 w-14 appearance-none rounded-full px-1 text-center text-xs font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                />
+                                <Button
+                                    variant="outline"
+                                    size="icon-sm"
+                                    :disabled="
+                                        selectedServings === maximumServings
+                                    "
+                                    aria-label="Increase servings"
+                                    @click="
+                                        setSelectedServings(
+                                            (selectedServings ??
+                                                minimumServings) + 1,
+                                        )
+                                    "
+                                >
+                                    <Plus class="size-3.5" />
+                                </Button>
+                            </div>
                         </div>
 
-                        <ul class="grid gap-3">
+                        <ul class="divide-y divide-border/75">
                             <li
                                 v-for="ingredient in scaledIngredients"
                                 :key="ingredient.id"
-                                class="rounded-[1.5rem] border border-border/60 bg-card/65 px-4 py-3"
+                                class="py-4"
                             >
-                                <p class="font-medium">
-                                    {{
-                                        [
-                                            ingredient.scaledAmount,
-                                            ingredient.unit,
-                                            ingredient.name,
-                                        ]
-                                            .filter(Boolean)
-                                            .join(' ')
-                                    }}
-                                </p>
-                                <p
-                                    v-if="ingredient.notes"
-                                    class="mt-1 text-sm leading-6 text-muted-foreground"
-                                >
-                                    {{ ingredient.notes }}
-                                </p>
+                                <div class="flex gap-4">
+                                    <span
+                                        class="w-20 shrink-0 text-sm font-bold text-primary"
+                                    >
+                                        {{
+                                            [
+                                                ingredient.scaledAmount,
+                                                ingredient.unit,
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' ') || '—'
+                                        }}
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-semibold">
+                                            {{ ingredient.name }}
+                                        </p>
+                                        <p
+                                            v-if="ingredient.notes"
+                                            class="mt-1 text-xs leading-5 text-muted-foreground"
+                                        >
+                                            {{ ingredient.notes }}
+                                        </p>
+                                    </div>
+                                </div>
                             </li>
                         </ul>
                     </section>
 
-                    <section
-                        class="rounded-[2rem] border border-border/70 bg-background/74 p-6"
-                    >
-                        <div class="mb-5 space-y-1">
-                            <h2 class="text-xl font-semibold tracking-tight">
-                                Method
-                            </h2>
-                            <p class="text-sm text-muted-foreground">
-                                Follow the steps in order and refine the
-                                instructions when you improve the dish.
-                            </p>
-                        </div>
-
-                        <ol class="grid gap-4">
-                            <li
-                                v-for="step in recipe.steps"
-                                :key="step.id"
-                                class="grid gap-2 rounded-[1.5rem] border border-border/60 bg-card/65 px-4 py-4"
-                            >
-                                <span
-                                    class="text-[0.68rem] font-semibold tracking-[0.22em] text-muted-foreground uppercase"
-                                >
-                                    Step {{ step.position }}
-                                </span>
-                                <p class="text-sm leading-7">
-                                    {{ step.instruction }}
-                                </p>
-                            </li>
-                        </ol>
-                    </section>
-                </div>
-
-                <aside class="grid gap-4 xl:sticky xl:top-24 xl:self-start">
-                    <section
-                        class="rounded-[2rem] border border-border/70 bg-background/74 p-5"
-                    >
-                        <div class="mb-4 space-y-1">
-                            <h2 class="text-lg font-semibold tracking-tight">
-                                Quick facts
-                            </h2>
-                            <p class="text-sm text-muted-foreground">
-                                The numbers you usually want at a glance.
-                            </p>
-                        </div>
-
-                        <div class="space-y-4">
-                            <div
-                                class="space-y-3 border-b border-border/60 pb-4"
-                            >
-                                <div
-                                    class="flex items-center justify-between gap-4"
-                                >
-                                    <div>
-                                        <p class="text-sm font-medium">
-                                            Servings
-                                        </p>
-                                        <p
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Adjust to scale ingredient amounts.
-                                        </p>
-                                    </div>
-
-                                    <div class="flex items-center gap-2">
-                                        <Button
-                                            variant="outline"
-                                            size="icon-sm"
-                                            :disabled="
-                                                !canAdjustServings ||
-                                                selectedServings ===
-                                                    minimumServings
-                                            "
-                                            @click="
-                                                setSelectedServings(
-                                                    (selectedServings ??
-                                                        minimumServings) - 1,
-                                                )
-                                            "
-                                        >
-                                            -
-                                        </Button>
-                                        <Input
-                                            v-model="servingsInput"
-                                            type="number"
-                                            min="1"
-                                            max="99"
-                                            inputmode="numeric"
-                                            placeholder="Not set"
-                                            :disabled="!canAdjustServings"
-                                            class="w-20 appearance-none rounded-full text-center [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                                        />
-                                        <Button
-                                            variant="outline"
-                                            size="icon-sm"
-                                            :disabled="
-                                                !canAdjustServings ||
-                                                selectedServings ===
-                                                    maximumServings
-                                            "
-                                            @click="
-                                                setSelectedServings(
-                                                    (selectedServings ??
-                                                        minimumServings) + 1,
-                                                )
-                                            "
-                                        >
-                                            +
-                                        </Button>
-                                    </div>
-                                </div>
-
-                                <p
-                                    v-if="!canAdjustServings"
-                                    class="text-xs leading-5 text-muted-foreground"
-                                >
-                                    Save a servings value on the recipe to
-                                    unlock ingredient scaling.
-                                </p>
-                            </div>
-
-                            <dl class="grid gap-3 text-sm">
-                                <div
-                                    class="flex items-center justify-between gap-4"
-                                >
-                                    <dt class="text-muted-foreground">
-                                        Prep time
-                                    </dt>
-                                    <dd>
-                                        {{
-                                            recipe.prep_minutes !== null
-                                                ? `${recipe.prep_minutes} min`
-                                                : 'Not set'
-                                        }}
-                                    </dd>
-                                </div>
-                                <div
-                                    class="flex items-center justify-between gap-4"
-                                >
-                                    <dt class="text-muted-foreground">
-                                        Cook time
-                                    </dt>
-                                    <dd>
-                                        {{
-                                            recipe.cook_minutes !== null
-                                                ? `${recipe.cook_minutes} min`
-                                                : 'Not set'
-                                        }}
-                                    </dd>
-                                </div>
-                                <div
-                                    class="flex items-center justify-between gap-4"
-                                >
-                                    <dt class="text-muted-foreground">
-                                        Total time
-                                    </dt>
-                                    <dd>
-                                        {{
-                                            totalMinutes() !== null
-                                                ? `${totalMinutes()} min`
-                                                : 'Not set'
-                                        }}
-                                    </dd>
-                                </div>
-                                <div
-                                    class="flex items-center justify-between gap-4"
-                                >
-                                    <dt class="text-muted-foreground">
-                                        Updated
-                                    </dt>
-                                    <dd>{{ formatDate(recipe.updated_at) }}</dd>
-                                </div>
-                                <div
-                                    class="flex items-center justify-between gap-4"
-                                >
-                                    <dt class="text-muted-foreground">
-                                        Created
-                                    </dt>
-                                    <dd>{{ formatDate(recipe.created_at) }}</dd>
-                                </div>
-                            </dl>
-                        </div>
-                    </section>
-
-                    <section
-                        class="rounded-[2rem] border border-border/70 bg-background/74 p-5"
-                    >
-                        <div class="mb-4 space-y-1">
-                            <h2 class="text-lg font-semibold tracking-tight">
-                                Cookbooks
-                            </h2>
-                            <p class="text-sm text-muted-foreground">
-                                Where this recipe currently lives.
-                            </p>
+                    <section class="border-t border-border pt-6">
+                        <div class="flex items-center gap-2">
+                            <BookMarked class="size-4 text-primary" />
+                            <h2 class="text-sm font-bold">Filed in</h2>
                         </div>
 
                         <div
-                            v-if="recipe.cookbooks.length === 0"
-                            class="space-y-3 rounded-[1.5rem] border border-dashed border-border/80 bg-card/45 p-4"
+                            v-if="recipe.cookbooks.length"
+                            class="mt-3 flex flex-wrap gap-2"
                         >
-                            <p class="text-sm leading-6 text-muted-foreground">
-                                This recipe is not in any cookbook yet.
-                            </p>
-                            <Button variant="outline" as-child>
-                                <Link :href="CookbookController.index()">
-                                    Open cookbooks
-                                </Link>
-                            </Button>
-                        </div>
-
-                        <div v-else class="flex flex-wrap gap-2">
-                            <span
+                            <Link
                                 v-for="cookbook in recipe.cookbooks"
                                 :key="cookbook.id"
-                                class="rounded-full border border-border/60 bg-card/80 px-3 py-1 text-xs font-medium"
+                                :href="CookbookController.show(cookbook.id)"
+                                class="rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold text-secondary-foreground transition-colors hover:bg-accent"
                             >
                                 {{ cookbook.name }}
-                            </span>
+                            </Link>
                         </div>
+                        <p
+                            v-else
+                            class="mt-2 text-sm leading-6 text-muted-foreground"
+                        >
+                            Not in a cookbook yet.
+                            <Link
+                                :href="CookbookController.index()"
+                                class="font-semibold text-foreground underline decoration-primary/40 underline-offset-4"
+                            >
+                                Browse cookbooks
+                            </Link>
+                        </p>
                     </section>
                 </aside>
+
+                <section>
+                    <div class="border-b border-border pb-5">
+                        <p
+                            class="text-[0.65rem] font-bold tracking-[0.18em] text-primary uppercase"
+                        >
+                            Make
+                        </p>
+                        <h2
+                            class="mt-1 font-display text-4xl font-bold sm:text-5xl"
+                        >
+                            Method
+                        </h2>
+                    </div>
+
+                    <ol class="divide-y divide-border/75">
+                        <li
+                            v-for="step in recipe.steps"
+                            :key="step.id"
+                            class="grid gap-5 py-8 sm:grid-cols-[4rem_minmax(0,1fr)] sm:py-10"
+                        >
+                            <span
+                                class="font-display text-4xl font-bold text-primary/70 sm:text-5xl"
+                            >
+                                {{ String(step.position).padStart(2, '0') }}
+                            </span>
+                            <p
+                                class="max-w-3xl text-base leading-8 text-foreground/90 sm:text-lg sm:leading-9"
+                            >
+                                {{ step.instruction }}
+                            </p>
+                        </li>
+                    </ol>
+                </section>
             </div>
         </div>
     </AppLayout>

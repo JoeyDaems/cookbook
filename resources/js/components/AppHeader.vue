@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { BookOpen, Folder, LayoutGrid, Menu, Search } from 'lucide-vue-next';
+import { BookMarked, ChefHat, Menu, Plus } from 'lucide-vue-next';
 import { computed } from 'vue';
+import CookbookController from '@/actions/App/Http/Controllers/CookbookController';
 import RecipeController from '@/actions/App/Http/Controllers/RecipeController';
 import AppLogo from '@/components/AppLogo.vue';
-import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -14,28 +14,16 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
-    NavigationMenu,
-    NavigationMenuItem,
-    NavigationMenuList,
-    navigationMenuTriggerStyle,
-} from '@/components/ui/navigation-menu';
-import {
     Sheet,
     SheetContent,
+    SheetDescription,
     SheetHeader,
     SheetTitle,
     SheetTrigger,
 } from '@/components/ui/sheet';
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipProvider,
-    TooltipTrigger,
-} from '@/components/ui/tooltip';
 import UserMenuContent from '@/components/UserMenuContent.vue';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { getInitials } from '@/composables/useInitials';
-import { toUrl } from '@/lib/utils';
 import type { BreadcrumbItem, NavItem } from '@/types';
 
 type Props = {
@@ -48,243 +36,158 @@ const props = withDefaults(defineProps<Props>(), {
 
 const page = usePage();
 const auth = computed(() => page.props.auth);
-const { isCurrentUrl, whenCurrentUrl } = useCurrentUrl();
-
-const activeItemStyles = 'bg-accent text-accent-foreground';
+const { isCurrentOrParentUrl } = useCurrentUrl();
 
 const mainNavItems: NavItem[] = [
     {
         title: 'Recipes',
         href: RecipeController.index(),
-        icon: LayoutGrid,
-    },
-];
-
-const rightNavItems: NavItem[] = [
-    {
-        title: 'Repository',
-        href: 'https://github.com/laravel/vue-starter-kit',
-        icon: Folder,
+        icon: ChefHat,
     },
     {
-        title: 'Documentation',
-        href: 'https://laravel.com/docs/starter-kits#vue',
-        icon: BookOpen,
+        title: 'Cookbooks',
+        href: CookbookController.index(),
+        icon: BookMarked,
     },
 ];
 </script>
 
 <template>
-    <div class="relative">
+    <header
+        class="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-xl"
+    >
         <div
-            class="border-b border-sidebar-border/70 bg-background/80 backdrop-blur-sm"
+            class="mx-auto flex h-16 w-full max-w-[90rem] items-center gap-3 px-4 sm:h-20 sm:px-6 lg:gap-4 lg:px-8"
         >
-            <div class="mx-auto flex h-18 items-center px-4 md:max-w-7xl">
-                <!-- Mobile Menu -->
-                <div class="lg:hidden">
-                    <Sheet>
-                        <SheetTrigger :as-child="true">
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                class="mr-2 h-10 w-10 rounded-full border border-border/60 bg-background/70"
-                            >
-                                <Menu class="h-5 w-5" />
-                            </Button>
-                        </SheetTrigger>
-                        <SheetContent
-                            side="left"
-                            class="w-[300px] border-r border-border/70 bg-background/95 p-6"
-                        >
-                            <SheetTitle class="sr-only"
-                                >Navigation menu</SheetTitle
-                            >
-                            <SheetHeader class="flex justify-start text-left">
-                                <AppLogoIcon
-                                    class="size-6 fill-current text-foreground"
-                                />
-                            </SheetHeader>
-                            <div
-                                class="flex h-full flex-1 flex-col justify-between space-y-4 py-6"
-                            >
-                                <nav class="-mx-3 space-y-1">
-                                    <Link
-                                        v-for="item in mainNavItems"
-                                        :key="item.title"
-                                        :href="item.href"
-                                        class="flex items-center gap-x-3 rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
-                                        :class="
-                                            whenCurrentUrl(
-                                                item.href,
-                                                activeItemStyles,
-                                            )
-                                        "
-                                    >
-                                        <component
-                                            v-if="item.icon"
-                                            :is="item.icon"
-                                            class="h-5 w-5"
-                                        />
-                                        {{ item.title }}
-                                    </Link>
-                                </nav>
-                                <div class="flex flex-col space-y-4">
-                                    <a
-                                        v-for="item in rightNavItems"
-                                        :key="item.title"
-                                        :href="toUrl(item.href)"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        class="flex items-center space-x-2 text-sm font-medium"
-                                    >
-                                        <component
-                                            v-if="item.icon"
-                                            :is="item.icon"
-                                            class="h-5 w-5"
-                                        />
-                                        <span>{{ item.title }}</span>
-                                    </a>
-                                </div>
-                            </div>
-                        </SheetContent>
-                    </Sheet>
-                </div>
-
-                <Link
-                    :href="RecipeController.index()"
-                    class="flex items-center gap-x-2"
+            <Sheet>
+                <SheetTrigger as-child>
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        class="-ml-2 lg:hidden"
+                        aria-label="Open navigation"
+                    >
+                        <Menu class="size-5" />
+                    </Button>
+                </SheetTrigger>
+                <SheetContent
+                    side="left"
+                    class="w-[19rem] border-sidebar-border bg-sidebar p-0 text-sidebar-foreground"
                 >
-                    <AppLogo />
-                </Link>
-
-                <!-- Desktop Menu -->
-                <div class="hidden h-full lg:flex lg:flex-1">
-                    <NavigationMenu class="ml-10 flex h-full items-stretch">
-                        <NavigationMenuList
-                            class="flex h-full items-stretch space-x-2"
+                    <SheetHeader class="border-b border-sidebar-border p-6">
+                        <SheetTitle
+                            class="text-left font-display text-xl font-bold text-sidebar-foreground"
                         >
-                            <NavigationMenuItem
-                                v-for="(item, index) in mainNavItems"
-                                :key="index"
-                                class="relative flex h-full items-center"
-                            >
-                                <Link
-                                    :class="[
-                                        navigationMenuTriggerStyle(),
-                                        whenCurrentUrl(
-                                            item.href,
-                                            activeItemStyles,
-                                        ),
-                                        'h-10 cursor-pointer rounded-full border border-transparent bg-transparent px-4',
-                                    ]"
-                                    :href="item.href"
-                                >
-                                    <component
-                                        v-if="item.icon"
-                                        :is="item.icon"
-                                        class="mr-2 h-4 w-4"
-                                    />
-                                    {{ item.title }}
-                                </Link>
-                                <div
-                                    v-if="isCurrentUrl(item.href)"
-                                    class="absolute bottom-2 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-primary"
-                                ></div>
-                            </NavigationMenuItem>
-                        </NavigationMenuList>
-                    </NavigationMenu>
-                </div>
+                            Cookbook
+                        </SheetTitle>
+                        <SheetDescription
+                            class="text-left text-sidebar-foreground/60"
+                        >
+                            Your recipes, ready when you are.
+                        </SheetDescription>
+                    </SheetHeader>
 
-                <div class="ml-auto flex items-center space-x-2">
-                    <div class="relative flex items-center space-x-1">
+                    <nav class="grid gap-2 p-4">
+                        <Link
+                            v-for="item in mainNavItems"
+                            :key="item.title"
+                            :href="item.href"
+                            class="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-colors"
+                            :class="
+                                isCurrentOrParentUrl(item.href)
+                                    ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                                    : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
+                            "
+                        >
+                            <component :is="item.icon" class="size-4" />
+                            {{ item.title }}
+                        </Link>
+                    </nav>
+
+                    <div class="px-4">
+                        <Button as-child class="w-full">
+                            <Link :href="RecipeController.create()">
+                                <Plus class="size-4" />
+                                Add recipe
+                            </Link>
+                        </Button>
+                    </div>
+                </SheetContent>
+            </Sheet>
+
+            <Link
+                :href="RecipeController.index()"
+                class="flex h-full shrink-0 items-center transition-opacity hover:opacity-80"
+                aria-label="Cookbook home"
+            >
+                <AppLogo />
+            </Link>
+
+            <nav
+                class="ml-5 hidden h-10 items-center gap-1 border-l border-border/70 pl-5 lg:flex"
+            >
+                <Link
+                    v-for="item in mainNavItems"
+                    :key="item.title"
+                    :href="item.href"
+                    class="relative flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors"
+                    :class="
+                        isCurrentOrParentUrl(item.href)
+                            ? 'bg-secondary/70 text-secondary-foreground'
+                            : 'text-muted-foreground hover:bg-card/70 hover:text-foreground'
+                    "
+                >
+                    <component :is="item.icon" class="size-4" />
+                    {{ item.title }}
+                </Link>
+            </nav>
+
+            <div class="ml-auto flex items-center gap-2">
+                <Button as-child class="hidden sm:inline-flex">
+                    <Link :href="RecipeController.create()">
+                        <Plus class="size-4" />
+                        Add recipe
+                    </Link>
+                </Button>
+
+                <DropdownMenu>
+                    <DropdownMenuTrigger as-child>
                         <Button
                             variant="ghost"
                             size="icon"
-                            class="group h-10 w-10 cursor-pointer rounded-full border border-border/60 bg-background/70"
+                            class="size-10 rounded-full border border-border/70 bg-card/60 p-1"
+                            aria-label="Open account menu"
                         >
-                            <Search
-                                class="size-5 opacity-80 group-hover:opacity-100"
-                            />
-                        </Button>
-
-                        <div class="hidden space-x-1 lg:flex">
-                            <template
-                                v-for="item in rightNavItems"
-                                :key="item.title"
-                            >
-                                <TooltipProvider :delay-duration="0">
-                                    <Tooltip>
-                                        <TooltipTrigger>
-                                            <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                as-child
-                                                class="group h-10 w-10 cursor-pointer rounded-full border border-border/60 bg-background/70"
-                                            >
-                                                <a
-                                                    :href="toUrl(item.href)"
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                >
-                                                    <span class="sr-only">{{
-                                                        item.title
-                                                    }}</span>
-                                                    <component
-                                                        :is="item.icon"
-                                                        class="size-5 opacity-80 group-hover:opacity-100"
-                                                    />
-                                                </a>
-                                            </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent>
-                                            <p>{{ item.title }}</p>
-                                        </TooltipContent>
-                                    </Tooltip>
-                                </TooltipProvider>
-                            </template>
-                        </div>
-                    </div>
-
-                    <DropdownMenu>
-                        <DropdownMenuTrigger :as-child="true">
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                class="relative size-11 w-auto rounded-full border border-border/60 bg-background/70 p-1 focus-within:ring-2 focus-within:ring-primary"
-                            >
-                                <Avatar
-                                    class="size-8 overflow-hidden rounded-full"
+                            <Avatar class="size-8">
+                                <AvatarImage
+                                    v-if="auth.user.avatar"
+                                    :src="auth.user.avatar"
+                                    :alt="auth.user.name"
+                                />
+                                <AvatarFallback
+                                    class="bg-secondary text-xs font-bold text-secondary-foreground"
                                 >
-                                    <AvatarImage
-                                        v-if="auth.user.avatar"
-                                        :src="auth.user.avatar"
-                                        :alt="auth.user.name"
-                                    />
-                                    <AvatarFallback
-                                        class="rounded-full bg-accent font-semibold text-accent-foreground"
-                                    >
-                                        {{ getInitials(auth.user?.name) }}
-                                    </AvatarFallback>
-                                </Avatar>
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" class="w-56">
-                            <UserMenuContent :user="auth.user" />
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
+                                    {{ getInitials(auth.user?.name) }}
+                                </AvatarFallback>
+                            </Avatar>
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" class="w-60">
+                        <UserMenuContent :user="auth.user" />
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </div>
         </div>
 
         <div
             v-if="props.breadcrumbs.length > 1"
-            class="flex w-full border-b border-sidebar-border/60 bg-background/55 backdrop-blur-sm"
+            class="border-t border-border/50 bg-card/35"
         >
             <div
-                class="mx-auto flex h-12 w-full items-center justify-start px-4 text-muted-foreground md:max-w-7xl"
+                class="mx-auto flex h-10 w-full max-w-[90rem] items-center px-4 text-xs text-muted-foreground sm:px-6 lg:px-8"
             >
                 <Breadcrumbs :breadcrumbs="breadcrumbs" />
             </div>
         </div>
-    </div>
+    </header>
 </template>

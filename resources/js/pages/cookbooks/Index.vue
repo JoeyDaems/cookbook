@@ -1,5 +1,12 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
+import {
+    ArrowRight,
+    BookMarked,
+    BookOpen,
+    Plus,
+    Search,
+} from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import CookbookController from '@/actions/App/Http/Controllers/CookbookController';
 import { Button } from '@/components/ui/button';
@@ -38,117 +45,112 @@ const linkedRecipes = computed(() =>
         0,
     ),
 );
-
-function formatDate(value: string): string {
-    return new Intl.DateTimeFormat(undefined, {
-        dateStyle: 'medium',
-    }).format(new Date(value));
-}
 </script>
 
 <template>
     <Head title="Cookbooks" />
 
     <AppLayout :breadcrumbs="breadcrumbs">
-        <div class="flex flex-1 flex-col gap-6 p-4 md:p-6">
+        <div
+            class="page-enter flex flex-1 flex-col px-4 py-8 sm:px-6 lg:px-8 lg:py-12"
+        >
             <section
-                class="grid gap-4 rounded-[2rem] border border-border/70 bg-background/75 p-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-end"
+                class="flex flex-col gap-8 border-b border-border/80 pb-9 md:flex-row md:items-end md:justify-between"
             >
-                <div class="space-y-4">
-                    <div class="space-y-2">
+                <div class="max-w-3xl space-y-4">
+                    <p
+                        class="flex items-center gap-2 text-xs font-bold tracking-[0.22em] text-primary uppercase"
+                    >
+                        <BookMarked class="size-4" />
+                        Curated by you
+                    </p>
+                    <div class="space-y-3">
+                        <h1
+                            class="font-display text-5xl leading-[0.96] font-bold tracking-[-0.05em] sm:text-6xl lg:text-7xl"
+                        >
+                            Cookbooks for every table.
+                        </h1>
                         <p
-                            class="text-[0.68rem] font-semibold tracking-[0.24em] text-muted-foreground uppercase"
+                            class="max-w-xl text-base leading-7 text-muted-foreground"
                         >
-                            Cookbook sets
+                            Gather recipes by season, occasion, person, or
+                            simply the meals you want in next week’s rotation.
                         </p>
-                        <div class="space-y-2">
-                            <h1 class="text-3xl font-semibold tracking-tight">
-                                Cookbooks
-                            </h1>
-                            <p
-                                class="max-w-2xl text-sm leading-6 text-muted-foreground"
-                            >
-                                Group recipes into reusable collections without
-                                losing the original working recipe.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="flex flex-wrap gap-3 text-sm">
-                        <div
-                            class="rounded-full border border-border/70 bg-card/70 px-4 py-2"
-                        >
-                            {{ cookbooks.length }} collections
-                        </div>
-                        <div
-                            class="rounded-full border border-border/70 bg-card/70 px-4 py-2"
-                        >
-                            {{ linkedRecipes }} total recipe links
-                        </div>
                     </div>
                 </div>
 
-                <Button as-child class="h-11 px-5">
-                    <Link :href="CookbookController.create()"
-                        >New cookbook</Link
-                    >
+                <Button as-child size="lg" class="self-start md:self-auto">
+                    <Link :href="CookbookController.create()">
+                        <Plus class="size-4" />
+                        New cookbook
+                    </Link>
                 </Button>
             </section>
 
             <section
-                class="grid gap-3 rounded-[1.75rem] border border-border/70 bg-background/70 p-4 lg:grid-cols-[minmax(0,1fr)_10rem]"
+                class="flex flex-col gap-4 border-b border-border/80 py-6 sm:flex-row sm:items-center sm:justify-between"
             >
-                <div class="grid gap-2">
-                    <label
-                        for="cookbook-search"
-                        class="text-xs font-medium tracking-[0.18em] text-muted-foreground uppercase"
-                    >
-                        Search
-                    </label>
+                <div class="relative w-full max-w-xl">
+                    <Search
+                        class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                    />
                     <Input
                         id="cookbook-search"
                         v-model="query"
                         type="search"
                         placeholder="Search cookbooks"
+                        class="pl-10"
                     />
                 </div>
 
-                <div class="grid gap-2">
-                    <label
-                        for="cookbook-sort"
-                        class="text-xs font-medium tracking-[0.18em] text-muted-foreground uppercase"
-                    >
-                        Sort
-                    </label>
-                    <select
-                        id="cookbook-sort"
-                        v-model="sort"
-                        class="h-9 rounded-full border border-input bg-background/80 px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                    >
-                        <option value="recent">Recently updated</option>
-                        <option value="title">Title</option>
-                    </select>
-                </div>
+                <select
+                    id="cookbook-sort"
+                    v-model="sort"
+                    aria-label="Sort cookbooks"
+                    class="h-10 rounded-full border border-input bg-card/60 px-3.5 text-sm font-medium transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15"
+                >
+                    <option value="recent">Recently updated</option>
+                    <option value="title">Alphabetical</option>
+                </select>
             </section>
+
+            <div class="flex items-center justify-between gap-4 py-6">
+                <p class="text-sm text-muted-foreground">
+                    <span class="font-semibold text-foreground">
+                        {{ filteredCookbooks.length }}
+                    </span>
+                    {{
+                        filteredCookbooks.length === 1
+                            ? 'cookbook'
+                            : 'cookbooks'
+                    }}
+                    <span v-if="cookbooks.length" class="hidden sm:inline">
+                        · {{ linkedRecipes }} recipe links
+                    </span>
+                </p>
+            </div>
 
             <section
                 v-if="cookbooks.length === 0"
-                class="grid gap-4 rounded-[2rem] border border-dashed border-border/80 bg-background/70 p-8 text-left"
+                class="grid min-h-[24rem] place-items-center border-y border-dashed border-border py-16 text-center"
             >
-                <div class="space-y-2">
-                    <h2 class="text-xl font-semibold tracking-tight">
-                        No cookbooks yet
+                <div class="max-w-md">
+                    <span
+                        class="mx-auto mb-6 flex size-14 items-center justify-center rounded-full bg-secondary text-secondary-foreground"
+                    >
+                        <BookOpen class="size-6" />
+                    </span>
+                    <h2 class="font-display text-3xl font-bold tracking-tight">
+                        Start your first collection
                     </h2>
-                    <p class="max-w-xl text-sm leading-6 text-muted-foreground">
-                        Create a collection when you want a reusable set for
-                        weeknights, events, or seasonal menus.
+                    <p class="mt-3 text-sm leading-6 text-muted-foreground">
+                        Group weeknight staples, holiday dishes, or recipes you
+                        want to pass on—all without duplicating them.
                     </p>
-                </div>
-
-                <div>
-                    <Button as-child>
+                    <Button as-child class="mt-6">
                         <Link :href="CookbookController.create()">
-                            Create your first cookbook
+                            <Plus class="size-4" />
+                            Create a cookbook
                         </Link>
                     </Button>
                 </div>
@@ -156,67 +158,108 @@ function formatDate(value: string): string {
 
             <section
                 v-else-if="filteredCookbooks.length === 0"
-                class="grid gap-2 rounded-[2rem] border border-dashed border-border/80 bg-background/70 p-8"
+                class="grid min-h-[18rem] place-items-center border-y border-dashed border-border py-12 text-center"
             >
-                <h2 class="text-xl font-semibold tracking-tight">
-                    No cookbooks match this search
-                </h2>
-                <p class="text-sm leading-6 text-muted-foreground">
-                    Clear the search field or try another cookbook name.
-                </p>
+                <div class="max-w-md">
+                    <h2 class="font-display text-2xl font-bold">
+                        No cookbook found
+                    </h2>
+                    <p class="mt-2 text-sm text-muted-foreground">
+                        Try another title or clear the search field.
+                    </p>
+                </div>
             </section>
 
             <section
                 v-else
-                class="overflow-hidden rounded-[2rem] border border-border/70 bg-background/72"
+                class="stagger-enter grid grid-cols-1 gap-5 md:grid-cols-2"
             >
-                <article
-                    v-for="cookbook in filteredCookbooks"
+                <Link
+                    v-for="(cookbook, cookbookIndex) in filteredCookbooks"
                     :key="cookbook.id"
-                    class="grid gap-4 border-b border-border/60 p-5 transition-colors last:border-b-0 hover:bg-accent/18 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+                    :href="CookbookController.show(cookbook.id)"
+                    class="group grid min-h-72 overflow-hidden rounded-[1.75rem] border border-border/70 bg-card/65 transition-all duration-300 hover:-translate-y-1 hover:border-foreground/15 hover:shadow-[0_30px_60px_-45px_rgba(32,40,31,0.8)] focus-visible:ring-3 focus-visible:ring-ring/25 focus-visible:outline-none sm:grid-cols-[0.9fr_1.1fr]"
                 >
-                    <div class="space-y-4">
-                        <div class="space-y-2">
-                            <Link
-                                :href="CookbookController.show(cookbook.id)"
-                                class="inline-block text-xl font-semibold tracking-tight transition-opacity hover:opacity-80"
+                    <div
+                        class="relative min-h-48 overflow-hidden bg-secondary sm:min-h-full"
+                    >
+                        <template v-if="cookbook.cover_images.length">
+                            <div
+                                class="grid h-full w-full"
+                                :class="
+                                    cookbook.cover_images.length > 1
+                                        ? 'grid-cols-2'
+                                        : 'grid-cols-1'
+                                "
+                            >
+                                <img
+                                    v-for="image in cookbook.cover_images.slice(
+                                        0,
+                                        2,
+                                    )"
+                                    :key="image.id"
+                                    :src="image.thumb_url"
+                                    :alt="image.alt"
+                                    class="h-full min-h-48 w-full object-cover transition-transform duration-500 group-hover:scale-[1.04] sm:min-h-full"
+                                />
+                            </div>
+                            <div
+                                class="absolute inset-0 bg-[linear-gradient(0deg,rgba(24,31,24,0.25),transparent_60%)]"
+                            />
+                        </template>
+                        <div
+                            v-else
+                            class="absolute inset-0 flex items-center justify-center overflow-hidden"
+                            :class="
+                                cookbookIndex % 3 === 0
+                                    ? 'bg-[#6f8067]'
+                                    : cookbookIndex % 3 === 1
+                                      ? 'bg-[#9b6149]'
+                                      : 'bg-[#927c5b]'
+                            "
+                        >
+                            <BookOpen
+                                class="size-24 -rotate-6 text-white/22 transition-transform duration-500 group-hover:scale-105 group-hover:rotate-0"
+                            />
+                            <div
+                                class="absolute inset-4 rounded-2xl border border-white/18"
+                            />
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col justify-between p-6 sm:p-8">
+                        <div>
+                            <p
+                                class="text-[0.65rem] font-bold tracking-[0.18em] text-primary uppercase"
+                            >
+                                Personal cookbook
+                            </p>
+                            <h2
+                                class="mt-3 font-display text-3xl leading-tight font-bold tracking-[-0.035em] transition-colors group-hover:text-primary"
                             >
                                 {{ cookbook.name }}
-                            </Link>
-                            <p class="text-sm leading-6 text-muted-foreground">
+                            </h2>
+                            <p class="mt-3 text-sm text-muted-foreground">
                                 {{
                                     cookbook.recipes_count === 1
-                                        ? '1 linked recipe'
-                                        : `${cookbook.recipes_count} linked recipes`
+                                        ? '1 recipe in this collection'
+                                        : `${cookbook.recipes_count} recipes in this collection`
                                 }}
                             </p>
                         </div>
 
                         <div
-                            class="flex flex-wrap gap-3 text-sm text-muted-foreground"
+                            class="mt-8 flex items-center justify-between text-sm font-semibold"
                         >
+                            <span>Open cookbook</span>
                             <span
-                                >Updated
-                                {{ formatDate(cookbook.updated_at) }}</span
+                                class="flex size-9 items-center justify-center rounded-full bg-secondary transition-transform duration-300 group-hover:translate-x-1"
                             >
+                                <ArrowRight class="size-4" />
+                            </span>
                         </div>
                     </div>
-
-                    <div
-                        class="flex flex-row gap-2 md:flex-col md:items-end md:justify-between"
-                    >
-                        <Button as-child>
-                            <Link :href="CookbookController.show(cookbook.id)">
-                                Open
-                            </Link>
-                        </Button>
-                        <Button variant="outline" as-child>
-                            <Link :href="CookbookController.edit(cookbook.id)">
-                                Edit
-                            </Link>
-                        </Button>
-                    </div>
-                </article>
+                </Link>
             </section>
         </div>
     </AppLayout>

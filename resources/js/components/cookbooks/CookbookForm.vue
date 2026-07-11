@@ -62,10 +62,14 @@ function buildFormData(cookbook?: Cookbook): CookbookFormData {
 </script>
 
 <template>
-    <form class="space-y-6" @submit.prevent="submit">
-        <Card>
+    <form class="space-y-0" @submit.prevent="submit">
+        <Card
+            class="rounded-none border-x-0 border-t-0 bg-transparent py-10 shadow-none backdrop-blur-none"
+        >
             <CardHeader>
-                <CardTitle>Basics</CardTitle>
+                <CardTitle class="font-display text-2xl font-bold"
+                    >Name the collection</CardTitle
+                >
                 <CardDescription>
                     Keep the title short and recognizable so it is easy to pick
                     when assigning recipes.
@@ -83,9 +87,13 @@ function buildFormData(cookbook?: Cookbook): CookbookFormData {
             </CardContent>
         </Card>
 
-        <Card>
+        <Card
+            class="rounded-none border-x-0 border-t-0 bg-transparent py-10 shadow-none backdrop-blur-none"
+        >
             <CardHeader>
-                <CardTitle>Recipes</CardTitle>
+                <CardTitle class="font-display text-2xl font-bold"
+                    >Choose the recipes</CardTitle
+                >
                 <CardDescription>
                     Choose any recipes that belong in this cookbook. Recipes can
                     appear in more than one cookbook.
@@ -113,7 +121,7 @@ function buildFormData(cookbook?: Cookbook): CookbookFormData {
                         v-for="recipe in availableRecipes"
                         :key="recipe.id"
                         :for="`recipe-${recipe.id}`"
-                        class="flex items-start gap-3 rounded-lg border p-4"
+                        class="flex cursor-pointer items-start gap-3 rounded-xl border border-border/70 bg-card/45 p-4 transition-colors hover:bg-secondary/55 has-checked:border-primary/35 has-checked:bg-primary/6"
                     >
                         <input
                             :id="`recipe-${recipe.id}`"
@@ -157,7 +165,9 @@ function buildFormData(cookbook?: Cookbook): CookbookFormData {
             </CardContent>
         </Card>
 
-        <div class="flex flex-wrap gap-3">
+        <div
+            class="sticky bottom-0 z-20 -mx-4 flex flex-wrap gap-3 border-t border-border/80 bg-background/92 px-4 py-4 backdrop-blur-xl md:-mx-6 md:px-6"
+        >
             <Button type="submit" :disabled="form.processing">
                 {{ submitLabel }}
             </Button>
