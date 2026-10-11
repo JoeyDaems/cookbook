@@ -8,7 +8,7 @@ import {
     Plus,
     Search,
     Trash2,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 import { computed, ref } from 'vue';
 import CookbookController from '@/actions/App/Http/Controllers/CookbookController';
 import RecipeController from '@/actions/App/Http/Controllers/RecipeController';

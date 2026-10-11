@@ -8,7 +8,7 @@ import {
     Plus,
     Search,
     SlidersHorizontal,
-} from 'lucide-vue-next';
+} from '@lucide/vue';
 import { computed, ref } from 'vue';
 import RecipeController from '@/actions/App/Http/Controllers/RecipeController';
 import { Button } from '@/components/ui/button';

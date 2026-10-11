@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { BookMarked, ChefHat, Menu, Plus } from 'lucide-vue-next';
+import { BookMarked, ChefHat, Menu, Plus } from '@lucide/vue';
 import { computed } from 'vue';
 import CookbookController from '@/actions/App/Http/Controllers/CookbookController';
 import RecipeController from '@/actions/App/Http/Controllers/RecipeController';

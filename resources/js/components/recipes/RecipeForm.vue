@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, useForm } from '@inertiajs/vue3';
-import { CirclePlus, Trash2 } from 'lucide-vue-next';
+import { CirclePlus, Trash2 } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import CookbookController from '@/actions/App/Http/Controllers/CookbookController';
 import RecipeController from '@/actions/App/Http/Controllers/RecipeController';

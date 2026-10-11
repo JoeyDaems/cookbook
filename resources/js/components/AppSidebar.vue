@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { BookOpen, NotebookPen, Plus } from 'lucide-vue-next';
+import { BookOpen, NotebookPen, Plus } from '@lucide/vue';
 import CookbookController from '@/actions/App/Http/Controllers/CookbookController';
 import RecipeController from '@/actions/App/Http/Controllers/RecipeController';
 import AppLogo from '@/components/AppLogo.vue';

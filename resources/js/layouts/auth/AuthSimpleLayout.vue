@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { BookOpenCheck, Sparkles, UtensilsCrossed } from 'lucide-vue-next';
+import { BookOpenCheck, Sparkles, UtensilsCrossed } from '@lucide/vue';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import { home } from '@/routes';
 

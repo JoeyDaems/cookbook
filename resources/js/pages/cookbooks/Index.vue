@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import {
-    ArrowRight,
-    BookMarked,
-    BookOpen,
-    Plus,
-    Search,
-} from 'lucide-vue-next';
+import { ArrowRight, BookMarked, BookOpen, Plus, Search } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import CookbookController from '@/actions/App/Http/Controllers/CookbookController';
 import { Button } from '@/components/ui/button';
