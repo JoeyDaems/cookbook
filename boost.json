@@ -7,7 +7,7 @@
         "opencode",
         "gemini"
     ],
-    "cloud": true,
+    "cloud": false,
     "guidelines": true,
     "herd_mcp": false,
     "mcp": true,
@@ -15,7 +15,6 @@
     "sail": false,
     "skills": [
         "infer-conventions",
-        "deploying-to-cloud",
         "fortify-development",
         "laravel-best-practices",
         "testing-best-practices",
