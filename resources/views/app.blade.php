@@ -32,7 +32,7 @@
 
         <meta name="theme-color" content="#f4f1e9">
 
-        <title inertia>{{ config('app.name', 'Cookbook') }}</title>
+        <title data-inertia>{{ config('app.name', 'Cookbook') }}</title>
 
         <link rel="icon" href="/favicon.ico" sizes="any">
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">

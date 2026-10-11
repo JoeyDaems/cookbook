@@ -12,7 +12,7 @@ Route::get('/', function (Request $request) {
 })->name('home');
 
 Route::middleware(['auth'])->group(function () {
-    Route::redirect('dashboard', '/recipes')->name('dashboard');
+    Route::get('dashboard', fn () => to_route('recipes.index'))->name('dashboard');
     Route::resource('cookbooks', CookbookController::class);
     Route::resource('recipes', RecipeController::class);
 });
