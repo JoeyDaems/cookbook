@@ -21,90 +21,78 @@ defineProps<{
 </script>
 
 <template>
-    <AuthBase
-        title="Welcome back"
-        description="Sign in to pick up where you left off in the kitchen."
-    >
+    <AuthBase description="Your recipes are right where you left them.">
+        <template #title>Welcome back to the <em>kitchen.</em></template>
         <Head title="Log in" />
 
-        <div
+        <p
             v-if="status"
-            class="mb-4 rounded-2xl border border-emerald-200/70 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700"
+            class="mb-6 rounded-2xl bg-secondary px-4 py-3 font-medium text-secondary-foreground"
         >
             {{ status }}
-        </div>
+        </p>
 
         <Form
             v-bind="store.form()"
             :reset-on-success="['password']"
             v-slot="{ errors, processing }"
-            class="flex flex-col gap-7"
+            class="flex flex-col gap-5"
         >
-            <div class="grid gap-6">
-                <div class="grid gap-2">
-                    <Label for="email">Email address</Label>
-                    <Input
-                        id="email"
-                        type="email"
-                        name="email"
-                        required
-                        autofocus
-                        :tabindex="1"
-                        autocomplete="email"
-                        placeholder="cook@example.com"
-                    />
-                    <InputError :message="errors.email" />
-                </div>
+            <div class="grid gap-2">
+                <Label for="email">Email address</Label>
+                <Input
+                    id="email"
+                    type="email"
+                    name="email"
+                    required
+                    autofocus
+                    autocomplete="email"
+                    placeholder="cook@example.com"
+                />
+                <InputError :message="errors.email" />
+            </div>
 
-                <div class="grid gap-2">
-                    <div class="flex items-center justify-between">
-                        <Label for="password">Password</Label>
-                        <TextLink
-                            v-if="canResetPassword"
-                            :href="request()"
-                            class="text-sm"
-                            :tabindex="5"
-                        >
-                            Forgot password?
-                        </TextLink>
-                    </div>
-                    <PasswordInput
-                        id="password"
-                        name="password"
-                        required
-                        :tabindex="2"
-                        autocomplete="current-password"
-                        placeholder="Password"
-                    />
-                    <InputError :message="errors.password" />
-                </div>
-
+            <div class="grid gap-2">
                 <div class="flex items-center justify-between">
-                    <Label for="remember" class="flex items-center space-x-3">
-                        <Checkbox id="remember" name="remember" :tabindex="3" />
-                        <span>Remember me</span>
-                    </Label>
+                    <Label for="password">Password</Label>
+                    <TextLink
+                        v-if="canResetPassword"
+                        :href="request()"
+                        class="text-sm"
+                    >
+                        Forgot it?
+                    </TextLink>
                 </div>
-
-                <Button
-                    type="submit"
-                    class="mt-2 h-11 w-full"
-                    :tabindex="4"
-                    :disabled="processing"
-                    data-test="login-button"
-                >
-                    <Spinner v-if="processing" />
-                    Sign in
-                </Button>
+                <PasswordInput
+                    id="password"
+                    name="password"
+                    required
+                    autocomplete="current-password"
+                />
+                <InputError :message="errors.password" />
             </div>
 
-            <div
-                class="text-center text-sm text-muted-foreground"
-                v-if="canRegister"
+            <Label for="remember" class="flex items-center gap-3 font-normal">
+                <Checkbox id="remember" name="remember" :default-value="true" />
+                Keep me logged in on this device
+            </Label>
+
+            <Button
+                type="submit"
+                variant="ink"
+                size="lg"
+                class="mt-3 w-full"
+                :disabled="processing"
+                data-test="login-button"
             >
-                Don't have an account?
-                <TextLink :href="register()" :tabindex="5">Sign up</TextLink>
-            </div>
+                <Spinner v-if="processing" />
+                Log in
+            </Button>
+
+            <p v-if="canRegister" class="text-center text-muted-foreground">
+                New here?
+                <TextLink :href="register()">Start your cookbook</TextLink>
+            </p>
         </Form>
     </AuthBase>
 </template>

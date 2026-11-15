@@ -37,7 +37,7 @@ class RecipeImageUploadTest extends TestCase
         $recipe = Recipe::query()->with('primaryImage')->firstOrFail();
         $primaryImage = $recipe->primaryImage;
 
-        $response->assertRedirect(route('recipes.edit', $recipe));
+        $response->assertRedirect(route('recipes.show', $recipe));
 
         $this->assertInstanceOf(RecipeImage::class, $primaryImage);
         $this->assertSame('A bowl of carbonara with black pepper', $primaryImage->alt);
@@ -57,6 +57,23 @@ class RecipeImageUploadTest extends TestCase
                 ->where('recipe.primary_image.width', 1600)
                 ->where('recipe.primary_image.height', 1067),
             );
+    }
+
+    public function test_unsupported_image_formats_are_rejected(): void
+    {
+        Storage::fake('public');
+
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->from(route('recipes.create'))
+            ->post(route('recipes.store'), $this->recipePayload([
+                'image' => UploadedFile::fake()->image('animation.gif'),
+            ]))
+            ->assertRedirect(route('recipes.create'))
+            ->assertSessionHasErrors(['image']);
+
+        $this->assertDatabaseCount('recipes', 0);
     }
 
     public function test_users_can_replace_their_primary_recipe_image(): void

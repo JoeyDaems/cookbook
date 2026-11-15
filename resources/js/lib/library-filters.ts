@@ -1,5 +1,4 @@
 import type {
-    CookbookListItem,
     CookbookRecipeListItem,
     RecipeListItem,
     RecipeStatus,
@@ -13,11 +12,10 @@ export type RecipeFilters = {
     status: 'all' | RecipeStatus;
     visibility: 'all' | RecipeVisibility;
     sort: LibrarySort;
-};
-
-export type CookbookFilters = {
-    query: string;
-    sort: LibrarySort;
+    /** Only recipes whose prep + cook time is known and at most this long. */
+    maxMinutes?: number | null;
+    /** Only recipes in this cookbook. */
+    cookbookId?: number | null;
 };
 
 export type CookbookRecipeFilters = {
@@ -43,6 +41,23 @@ export function filterRecipes(
                 return false;
             }
 
+            if (filters.maxMinutes != null) {
+                const minutes = totalRecipeMinutes(recipe);
+
+                if (minutes === null || minutes > filters.maxMinutes) {
+                    return false;
+                }
+            }
+
+            if (
+                filters.cookbookId != null &&
+                !recipe.cookbooks.some(
+                    (cookbook) => cookbook.id === filters.cookbookId,
+                )
+            ) {
+                return false;
+            }
+
             return matchesQuery(
                 [
                     recipe.title,
@@ -61,19 +76,16 @@ export function filterRecipes(
         );
 }
 
-export function filterCookbooks(
-    cookbooks: CookbookListItem[],
-    filters: CookbookFilters,
-): CookbookListItem[] {
-    return [...cookbooks]
-        .filter((cookbook) => matchesQuery([cookbook.name], filters.query))
-        .sort(
-            sortBy(
-                filters.sort,
-                (cookbook) => cookbook.updated_at,
-                (cookbook) => cookbook.name,
-            ),
-        );
+/** Prep + cook minutes, or null when neither is known. */
+export function totalRecipeMinutes(recipe: {
+    prep_minutes: number | null;
+    cook_minutes: number | null;
+}): number | null {
+    if (recipe.prep_minutes === null && recipe.cook_minutes === null) {
+        return null;
+    }
+
+    return (recipe.prep_minutes ?? 0) + (recipe.cook_minutes ?? 0);
 }
 
 export function filterCookbookRecipes(

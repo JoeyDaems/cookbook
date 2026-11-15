@@ -11,20 +11,17 @@ withDefaults(defineProps<Props>(), {
 </script>
 
 <template>
-    <header :class="variant === 'small' ? '' : 'mt-3 space-y-1.5'">
+    <header>
         <h2
             :class="
                 variant === 'small'
-                    ? 'mb-1 font-display text-2xl font-bold tracking-tight'
-                    : 'font-display text-5xl font-bold tracking-[-0.045em] sm:text-6xl'
+                    ? 'font-display text-[1.75rem] leading-tight'
+                    : 'font-display text-5xl leading-[0.95] tracking-[-0.02em] sm:text-6xl'
             "
         >
             {{ title }}
         </h2>
-        <p
-            v-if="description"
-            class="max-w-xl text-sm leading-6 text-muted-foreground"
-        >
+        <p v-if="description" class="mt-1 max-w-xl text-muted-foreground">
             {{ description }}
         </p>
     </header>

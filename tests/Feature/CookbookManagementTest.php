@@ -71,7 +71,7 @@ class CookbookManagementTest extends TestCase
 
         $cookbook = Cookbook::query()->firstOrFail();
 
-        $response->assertRedirect(route('cookbooks.edit', $cookbook));
+        $response->assertRedirect(route('cookbooks.show', $cookbook));
 
         $this->assertDatabaseHas('cookbooks', [
             'id' => $cookbook->id,
@@ -104,7 +104,7 @@ class CookbookManagementTest extends TestCase
             'recipe_ids' => $updatedRecipes->pluck('id')->all(),
         ]);
 
-        $response->assertRedirect(route('cookbooks.edit', $cookbook));
+        $response->assertRedirect(route('cookbooks.show', $cookbook));
 
         $this->assertDatabaseHas('cookbooks', [
             'id' => $cookbook->id,
@@ -152,6 +152,7 @@ class CookbookManagementTest extends TestCase
                 ->has('cookbook.recipes', 1)
                 ->where('cookbook.recipes.0.title', 'Braised Beef')
                 ->where('cookbook.recipes.0.primary_image.alt', 'Braised beef in a shallow bowl')
+                ->has('availableRecipes', 1)
             );
     }
 
@@ -205,10 +206,6 @@ class CookbookManagementTest extends TestCase
             ->assertForbidden();
 
         $this->actingAs($user)
-            ->get(route('cookbooks.edit', $cookbook))
-            ->assertForbidden();
-
-        $this->actingAs($user)
             ->patch(route('cookbooks.update', $cookbook), [
                 'name' => 'Blocked',
                 'recipe_ids' => [],
@@ -226,14 +223,14 @@ class CookbookManagementTest extends TestCase
         $foreignRecipe = Recipe::factory()->create();
 
         $response = $this->actingAs($user)
-            ->from(route('cookbooks.create'))
+            ->from(route('cookbooks.index'))
             ->post(route('cookbooks.store'), [
                 'name' => 'Dinner Rotation',
                 'recipe_ids' => [$foreignRecipe->id],
             ]);
 
         $response
-            ->assertRedirect(route('cookbooks.create'))
+            ->assertRedirect(route('cookbooks.index'))
             ->assertSessionHasErrors(['recipe_ids.0']);
     }
 }

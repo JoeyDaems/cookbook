@@ -11,11 +11,8 @@ import TwoFactorSetupModal from '@/components/TwoFactorSetupModal.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useTwoFactorAuth } from '@/composables/useTwoFactorAuth';
-import AppLayout from '@/layouts/AppLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
-import { edit } from '@/routes/security';
 import { disable, enable } from '@/routes/two-factor';
-import type { BreadcrumbItem } from '@/types';
 
 type Props = {
     canManageTwoFactor?: boolean;
@@ -29,13 +26,6 @@ withDefaults(defineProps<Props>(), {
     twoFactorEnabled: false,
 });
 
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Security settings',
-        href: edit(),
-    },
-];
-
 const { hasSetupData, clearTwoFactorAuthData } = useTwoFactorAuth();
 const showSetupModal = ref<boolean>(false);
 
@@ -43,165 +33,147 @@ onUnmounted(() => clearTwoFactorAuthData());
 </script>
 
 <template>
-    <AppLayout :breadcrumbs="breadcrumbs">
+    <SettingsLayout>
         <Head title="Security settings" />
 
-        <h1 class="sr-only">Security settings</h1>
+        <section
+            class="flex flex-col gap-6 rounded-3xl border border-border bg-card p-6 sm:p-8"
+        >
+            <Heading
+                variant="small"
+                title="Password"
+                description="A long, random password keeps your recipes yours."
+            />
 
-        <SettingsLayout>
-            <div class="space-y-6">
-                <Heading
-                    variant="small"
-                    title="Update password"
-                    description="Ensure your account is using a long, random password to stay secure"
-                />
+            <Form
+                v-bind="SecurityController.update.form()"
+                :options="{
+                    preserveScroll: true,
+                }"
+                reset-on-success
+                :reset-on-error="[
+                    'password',
+                    'password_confirmation',
+                    'current_password',
+                ]"
+                class="flex flex-col gap-5"
+                v-slot="{ errors, processing, recentlySuccessful }"
+            >
+                <div class="grid gap-2">
+                    <Label for="current_password">Current password</Label>
+                    <PasswordInput
+                        id="current_password"
+                        name="current_password"
+                        autocomplete="current-password"
+                    />
+                    <InputError :message="errors.current_password" />
+                </div>
 
-                <Form
-                    v-bind="SecurityController.update.form()"
-                    :options="{
-                        preserveScroll: true,
-                    }"
-                    reset-on-success
-                    :reset-on-error="[
-                        'password',
-                        'password_confirmation',
-                        'current_password',
-                    ]"
-                    class="space-y-6"
-                    v-slot="{ errors, processing, recentlySuccessful }"
-                >
-                    <div class="grid gap-2">
-                        <Label for="current_password">Current password</Label>
-                        <PasswordInput
-                            id="current_password"
-                            name="current_password"
-                            class="mt-1 block w-full"
-                            autocomplete="current-password"
-                            placeholder="Current password"
-                        />
-                        <InputError :message="errors.current_password" />
-                    </div>
-
+                <div class="grid gap-5 sm:grid-cols-2">
                     <div class="grid gap-2">
                         <Label for="password">New password</Label>
                         <PasswordInput
                             id="password"
                             name="password"
-                            class="mt-1 block w-full"
                             autocomplete="new-password"
-                            placeholder="New password"
                         />
                         <InputError :message="errors.password" />
                     </div>
 
                     <div class="grid gap-2">
-                        <Label for="password_confirmation"
-                            >Confirm password</Label
-                        >
+                        <Label for="password_confirmation">
+                            Type it again
+                        </Label>
                         <PasswordInput
                             id="password_confirmation"
                             name="password_confirmation"
-                            class="mt-1 block w-full"
                             autocomplete="new-password"
-                            placeholder="Confirm password"
                         />
                         <InputError :message="errors.password_confirmation" />
                     </div>
+                </div>
 
-                    <div class="flex items-center gap-4">
-                        <Button
-                            :disabled="processing"
-                            data-test="update-password-button"
-                        >
-                            Save password
-                        </Button>
+                <div class="flex items-center justify-end gap-4">
+                    <p
+                        v-show="recentlySuccessful"
+                        class="text-sm text-muted-foreground"
+                    >
+                        Saved
+                    </p>
+                    <Button
+                        variant="ink"
+                        :disabled="processing"
+                        data-test="update-password-button"
+                    >
+                        Change password
+                    </Button>
+                </div>
+            </Form>
+        </section>
 
-                        <Transition
-                            enter-active-class="transition ease-in-out"
-                            enter-from-class="opacity-0"
-                            leave-active-class="transition ease-in-out"
-                            leave-to-class="opacity-0"
-                        >
-                            <p
-                                v-show="recentlySuccessful"
-                                class="text-sm text-neutral-600"
-                            >
-                                Saved.
-                            </p>
-                        </Transition>
-                    </div>
-                </Form>
-            </div>
-
-            <div v-if="canManageTwoFactor" class="space-y-6">
+        <section
+            v-if="canManageTwoFactor"
+            class="flex flex-col gap-6 rounded-3xl border border-border bg-card p-6 sm:p-8"
+        >
+            <div class="flex flex-wrap items-start justify-between gap-4">
                 <Heading
                     variant="small"
                     title="Two-factor authentication"
-                    description="Manage your two-factor authentication settings"
+                    description="A code from your authenticator app when you log in."
                 />
-
-                <div
-                    v-if="!twoFactorEnabled"
-                    class="flex flex-col items-start justify-start space-y-4"
+                <span
+                    class="rounded-full px-3 py-1 text-sm font-medium"
+                    :class="
+                        twoFactorEnabled
+                            ? 'bg-secondary text-secondary-foreground'
+                            : 'bg-muted text-muted-foreground'
+                    "
                 >
-                    <p class="text-sm text-muted-foreground">
-                        When you enable two-factor authentication, you will be
-                        prompted for a secure pin during login. This pin can be
-                        retrieved from a TOTP-supported application on your
-                        phone.
-                    </p>
-
-                    <div>
-                        <Button
-                            v-if="hasSetupData"
-                            @click="showSetupModal = true"
-                        >
-                            <ShieldCheck />Continue setup
-                        </Button>
-                        <Form
-                            v-else
-                            v-bind="enable.form()"
-                            @success="showSetupModal = true"
-                            #default="{ processing }"
-                        >
-                            <Button type="submit" :disabled="processing">
-                                Enable 2FA
-                            </Button>
-                        </Form>
-                    </div>
-                </div>
-
-                <div
-                    v-else
-                    class="flex flex-col items-start justify-start space-y-4"
-                >
-                    <p class="text-sm text-muted-foreground">
-                        You will be prompted for a secure, random pin during
-                        login, which you can retrieve from the TOTP-supported
-                        application on your phone.
-                    </p>
-
-                    <div class="relative inline">
-                        <Form v-bind="disable.form()" #default="{ processing }">
-                            <Button
-                                variant="destructive"
-                                type="submit"
-                                :disabled="processing"
-                            >
-                                Disable 2FA
-                            </Button>
-                        </Form>
-                    </div>
-
-                    <TwoFactorRecoveryCodes />
-                </div>
-
-                <TwoFactorSetupModal
-                    v-model:isOpen="showSetupModal"
-                    :requiresConfirmation="requiresConfirmation"
-                    :twoFactorEnabled="twoFactorEnabled"
-                />
+                    {{ twoFactorEnabled ? 'On' : 'Off' }}
+                </span>
             </div>
-        </SettingsLayout>
-    </AppLayout>
+
+            <div v-if="!twoFactorEnabled">
+                <Button
+                    v-if="hasSetupData"
+                    variant="ink"
+                    @click="showSetupModal = true"
+                >
+                    <ShieldCheck />
+                    Continue setup
+                </Button>
+                <Form
+                    v-else
+                    v-bind="enable.form()"
+                    @success="showSetupModal = true"
+                    #default="{ processing }"
+                >
+                    <Button type="submit" variant="ink" :disabled="processing">
+                        <ShieldCheck />
+                        Turn on
+                    </Button>
+                </Form>
+            </div>
+
+            <template v-else>
+                <TwoFactorRecoveryCodes />
+
+                <Form v-bind="disable.form()" #default="{ processing }">
+                    <Button
+                        variant="outline"
+                        type="submit"
+                        :disabled="processing"
+                    >
+                        Turn off two-factor
+                    </Button>
+                </Form>
+            </template>
+
+            <TwoFactorSetupModal
+                v-model:isOpen="showSetupModal"
+                :requiresConfirmation="requiresConfirmation"
+                :twoFactorEnabled="twoFactorEnabled"
+            />
+        </section>
+    </SettingsLayout>
 </template>

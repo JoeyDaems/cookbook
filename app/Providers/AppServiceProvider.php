@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use Anthropic\Client;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Claude reads recipes from photos and text; reads can take a while.
+        $this->app->bind(Client::class, fn (): Client => new Client(
+            apiKey: (string) config('services.anthropic.key'),
+            requestOptions: ['timeout' => 120.0],
+        ));
     }
 
     /**

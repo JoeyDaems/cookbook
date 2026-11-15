@@ -1,27 +1,19 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import {
-    ArrowUpRight,
-    BookMarked,
-    ChefHat,
-    Clock3,
-    Plus,
-    Search,
-    SlidersHorizontal,
-} from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { Play, Plus, Search } from '@lucide/vue';
+import { computed, onMounted, ref } from 'vue';
 import RecipeController from '@/actions/App/Http/Controllers/RecipeController';
+import RecipePhoto from '@/components/recipes/RecipePhoto.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { filterRecipes } from '@/lib/library-filters';
+import { loadCookProgress } from '@/lib/cook-progress';
+import type { CookProgress } from '@/lib/cook-progress';
+import { filterRecipes, totalRecipeMinutes } from '@/lib/library-filters';
 import type { LibrarySort } from '@/lib/library-filters';
-import type {
-    BreadcrumbItem,
-    RecipeListItem,
-    RecipeStatus,
-    RecipeVisibility,
-} from '@/types';
+import { formatDuration } from '@/lib/recipe-steps';
+import { pluralize } from '@/lib/utils';
+import type { RecipeListItem } from '@/types';
 
 type Props = {
     recipes: RecipeListItem[];
@@ -29,300 +21,294 @@ type Props = {
 
 const props = defineProps<Props>();
 
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Recipes',
-        href: RecipeController.index(),
-    },
-];
+/** One chip is active at a time; a number means "in this cookbook". */
+type LibraryFilter = 'all' | 'quick' | 'drafts' | number;
 
+const QUICK_MINUTES = 30;
 const query = ref('');
-const status = ref<'all' | RecipeStatus>('all');
-const visibility = ref<'all' | RecipeVisibility>('all');
+const activeFilter = ref<LibraryFilter>('all');
 const sort = ref<LibrarySort>('recent');
 
 const filteredRecipes = computed(() =>
     filterRecipes(props.recipes, {
         query: query.value,
-        status: status.value,
-        visibility: visibility.value,
+        status: activeFilter.value === 'drafts' ? 'draft' : 'all',
+        visibility: 'all',
         sort: sort.value,
+        maxMinutes: activeFilter.value === 'quick' ? QUICK_MINUTES : null,
+        cookbookId:
+            typeof activeFilter.value === 'number' ? activeFilter.value : null,
     }),
 );
 
-const publishedCount = computed(
-    () =>
-        props.recipes.filter((recipe) => recipe.status === 'published').length,
+const draftCount = computed(
+    () => props.recipes.filter((recipe) => recipe.status === 'draft').length,
 );
 
-function totalMinutes(recipe: RecipeListItem): number | null {
-    if (recipe.prep_minutes === null && recipe.cook_minutes === null) {
-        return null;
+// The cookbooks you use most become filter chips.
+const cookbookChips = computed(() => {
+    const counts = new Map<
+        number,
+        { id: number; name: string; count: number }
+    >();
+
+    for (const recipe of props.recipes) {
+        for (const cookbook of recipe.cookbooks) {
+            const chip = counts.get(cookbook.id) ?? { ...cookbook, count: 0 };
+            chip.count++;
+            counts.set(cookbook.id, chip);
+        }
     }
 
-    return (recipe.prep_minutes ?? 0) + (recipe.cook_minutes ?? 0);
+    return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 4);
+});
+
+const chips = computed<Array<{ value: LibraryFilter; label: string }>>(() => [
+    { value: 'all', label: 'All recipes' },
+    { value: 'quick', label: `Under ${QUICK_MINUTES} min` },
+    ...cookbookChips.value.map((cookbook) => ({
+        value: cookbook.id,
+        label: cookbook.name,
+    })),
+    ...(draftCount.value > 0
+        ? [{ value: 'drafts' as const, label: `Drafts · ${draftCount.value}` }]
+        : []),
+]);
+
+function recipeMeta(recipe: RecipeListItem): string {
+    const minutes = totalRecipeMinutes(recipe);
+
+    return [
+        minutes !== null && minutes > 0 ? formatDuration(minutes * 60) : null,
+        recipe.servings ? `Serves ${recipe.servings}` : null,
+        recipe.cookbooks[0]?.name,
+    ]
+        .filter(Boolean)
+        .join(' · ');
 }
+
+function clearFilters(): void {
+    query.value = '';
+    activeFilter.value = 'all';
+}
+
+// Read on the client only: progress lives in this device's storage.
+const cookProgress = ref<CookProgress | null>(null);
+const recipeInProgress = computed(() =>
+    props.recipes.find((recipe) => recipe.id === cookProgress.value?.recipeId),
+);
+
+onMounted(() => {
+    cookProgress.value = loadCookProgress();
+});
 </script>
 
 <template>
     <Head title="Recipes" />
 
-    <AppLayout :breadcrumbs="breadcrumbs">
-        <div
-            class="page-enter flex flex-1 flex-col px-4 py-8 sm:px-6 lg:px-8 lg:py-12"
-        >
+    <AppLayout>
+        <div class="page-enter px-4 pb-24 sm:px-8">
             <section
-                class="flex flex-col gap-8 border-b border-border/80 pb-9 md:flex-row md:items-end md:justify-between"
+                class="flex flex-wrap items-end gap-x-12 gap-y-10 border-b border-border pt-14 pb-12 sm:pt-18"
             >
-                <div class="max-w-3xl space-y-4">
-                    <p
-                        class="flex items-center gap-2 text-xs font-bold tracking-[0.22em] text-primary uppercase"
+                <div class="min-w-0 flex-[999_1_32rem]">
+                    <h1
+                        class="font-display text-[3.5rem] leading-[0.95] tracking-[-0.02em] sm:text-7xl lg:text-[5.25rem]"
                     >
-                        <ChefHat class="size-4" />
-                        Your kitchen library
-                    </p>
-                    <div class="space-y-3">
-                        <h1
-                            class="font-display text-5xl leading-[0.96] font-bold tracking-[-0.05em] sm:text-6xl lg:text-7xl"
+                        What are we <em>cooking</em> today?
+                    </h1>
+
+                    <div v-if="recipes.length" class="mt-9 max-w-xl">
+                        <label
+                            for="recipe-search"
+                            class="mb-2 block text-sm font-medium text-muted-foreground"
                         >
-                            What are you cooking?
-                        </h1>
-                        <p
-                            class="max-w-xl text-base leading-7 text-muted-foreground"
-                        >
-                            Find a favorite, refine a draft, or capture the dish
-                            you do not want to forget.
+                            Search your recipes
+                        </label>
+                        <div class="relative">
+                            <Search
+                                class="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground"
+                            />
+                            <Input
+                                id="recipe-search"
+                                v-model="query"
+                                type="search"
+                                placeholder="A dish, a description, a cookbook…"
+                                class="h-14 rounded-2xl pl-12 text-base shadow-[0_12px_32px_-24px_rgb(40_30_10/0.35)]"
+                            />
+                        </div>
+                    </div>
+                    <div v-else class="mt-9 max-w-md">
+                        <p class="text-lg text-muted-foreground">
+                            Save the first dish you love making. You can polish
+                            it the next time you cook it.
                         </p>
+                        <Button as-child size="lg" variant="ink" class="mt-6">
+                            <Link :href="RecipeController.create()">
+                                <Plus />
+                                Add your first recipe
+                            </Link>
+                        </Button>
                     </div>
                 </div>
 
-                <Button as-child size="lg" class="self-start md:self-auto">
-                    <Link :href="RecipeController.create()">
-                        <Plus class="size-4" />
-                        Add a recipe
-                    </Link>
-                </Button>
-            </section>
-
-            <section
-                class="grid gap-4 border-b border-border/80 py-6 lg:grid-cols-[minmax(18rem,1fr)_auto] lg:items-center"
-            >
-                <div class="relative max-w-xl">
-                    <Search
-                        class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-                    />
-                    <Input
-                        id="recipe-search"
-                        v-model="query"
-                        type="search"
-                        placeholder="Search recipes or cookbooks"
-                        class="pl-10"
-                    />
-                </div>
-
-                <div class="flex flex-wrap items-center gap-2">
-                    <span
-                        class="mr-1 hidden items-center gap-2 text-xs font-bold tracking-[0.14em] text-muted-foreground uppercase sm:flex"
-                    >
-                        <SlidersHorizontal class="size-3.5" />
-                        Filter
-                    </span>
-                    <select
-                        id="recipe-status"
-                        v-model="status"
-                        aria-label="Filter recipes by status"
-                        class="h-10 rounded-full border border-input bg-card/60 px-3.5 text-sm font-medium transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15"
-                    >
-                        <option value="all">All statuses</option>
-                        <option value="draft">Drafts</option>
-                        <option value="published">Published</option>
-                    </select>
-                    <select
-                        id="recipe-visibility"
-                        v-model="visibility"
-                        aria-label="Filter recipes by visibility"
-                        class="h-10 rounded-full border border-input bg-card/60 px-3.5 text-sm font-medium transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15"
-                    >
-                        <option value="all">All visibility</option>
-                        <option value="private">Private</option>
-                        <option value="public">Public</option>
-                    </select>
-                    <select
-                        id="recipe-sort"
-                        v-model="sort"
-                        aria-label="Sort recipes"
-                        class="h-10 rounded-full border border-input bg-card/60 px-3.5 text-sm font-medium transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15"
-                    >
-                        <option value="recent">Recently updated</option>
-                        <option value="title">Alphabetical</option>
-                    </select>
-                </div>
-            </section>
-
-            <div class="flex items-center justify-between gap-4 py-6">
-                <p class="text-sm text-muted-foreground">
-                    <span class="font-semibold text-foreground">
-                        {{ filteredRecipes.length }}
-                    </span>
-                    {{ filteredRecipes.length === 1 ? 'recipe' : 'recipes' }}
-                    <span v-if="recipes.length" class="hidden sm:inline">
-                        · {{ publishedCount }} ready to cook
-                    </span>
-                </p>
-            </div>
-
-            <section
-                v-if="recipes.length === 0"
-                class="grid min-h-[24rem] place-items-center border-y border-dashed border-border py-16 text-center"
-            >
-                <div class="max-w-md">
-                    <span
-                        class="mx-auto mb-6 flex size-14 items-center justify-center rounded-full bg-secondary text-secondary-foreground"
-                    >
-                        <ChefHat class="size-6" />
-                    </span>
-                    <h2 class="font-display text-3xl font-bold tracking-tight">
-                        Your first recipe starts here
-                    </h2>
-                    <p class="mt-3 text-sm leading-6 text-muted-foreground">
-                        Save the ingredients and method for something you
-                        already love making. You can polish it as you cook.
-                    </p>
-                    <Button as-child class="mt-6">
-                        <Link :href="RecipeController.create()">
-                            <Plus class="size-4" />
-                            Add your first recipe
+                <aside
+                    v-if="recipeInProgress && cookProgress"
+                    aria-label="Continue cooking"
+                    class="flex flex-[1_1_20rem] flex-col gap-4 rounded-3xl border border-border bg-card p-5"
+                >
+                    <div class="flex items-center gap-4">
+                        <RecipePhoto
+                            :image="recipeInProgress.primary_image"
+                            :seed="recipeInProgress.id"
+                            use-thumbnail
+                            class="size-22 shrink-0 rounded-2xl"
+                        />
+                        <div class="min-w-0">
+                            <p
+                                class="text-xs font-semibold tracking-[0.08em] text-primary uppercase"
+                            >
+                                Still cooking
+                            </p>
+                            <p
+                                class="mt-0.5 line-clamp-2 font-display text-2xl leading-tight"
+                            >
+                                {{ recipeInProgress.title }}
+                            </p>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-sm text-muted-foreground">
+                            Step {{ cookProgress.stepIndex + 1 }} of
+                            {{ cookProgress.stepCount }}
+                        </p>
+                        <div
+                            class="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
+                        >
+                            <div
+                                class="h-full rounded-full bg-primary"
+                                :style="{
+                                    width: `${((cookProgress.stepIndex + 1) / cookProgress.stepCount) * 100}%`,
+                                }"
+                            />
+                        </div>
+                    </div>
+                    <Button as-child>
+                        <Link
+                            :href="RecipeController.cook(recipeInProgress.id)"
+                        >
+                            <Play class="fill-current" />
+                            Resume cooking
                         </Link>
                     </Button>
-                </div>
+                </aside>
             </section>
 
-            <section
-                v-else-if="filteredRecipes.length === 0"
-                class="grid min-h-[18rem] place-items-center border-y border-dashed border-border py-12 text-center"
-            >
-                <div class="max-w-md">
-                    <h2 class="font-display text-2xl font-bold">
-                        Nothing matches those filters
-                    </h2>
-                    <p class="mt-2 text-sm text-muted-foreground">
-                        Try a broader search or switch one of the filters above.
-                    </p>
-                </div>
-            </section>
+            <section v-if="recipes.length" aria-labelledby="library-heading">
+                <h2 id="library-heading" class="sr-only">Your recipes</h2>
 
-            <section
-                v-else
-                class="stagger-enter grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 xl:grid-cols-3"
-            >
-                <article
-                    v-for="recipe in filteredRecipes"
-                    :key="recipe.id"
-                    class="group min-w-0"
+                <div
+                    class="flex flex-wrap items-center justify-between gap-4 pt-10"
+                >
+                    <div
+                        role="group"
+                        aria-label="Filter recipes"
+                        class="flex flex-wrap gap-2"
+                    >
+                        <button
+                            v-for="chip in chips"
+                            :key="chip.value"
+                            type="button"
+                            :aria-pressed="activeFilter === chip.value"
+                            class="h-10 rounded-full border px-4 font-medium transition-colors"
+                            :class="
+                                activeFilter === chip.value
+                                    ? 'border-foreground bg-foreground text-background'
+                                    : 'border-input hover:bg-accent'
+                            "
+                            @click="activeFilter = chip.value"
+                        >
+                            {{ chip.label }}
+                        </button>
+                    </div>
+                    <label
+                        class="flex items-center gap-2 text-muted-foreground"
+                    >
+                        <span class="sr-only">Sort recipes</span>
+                        <select
+                            v-model="sort"
+                            class="h-10 cursor-pointer rounded-xl bg-transparent px-2 font-medium outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30"
+                        >
+                            <option value="recent">Recently updated</option>
+                            <option value="title">A to Z</option>
+                        </select>
+                    </label>
+                </div>
+
+                <p class="sr-only" aria-live="polite">
+                    {{ pluralize(filteredRecipes.length, 'recipe') }} shown
+                </p>
+
+                <div
+                    v-if="filteredRecipes.length"
+                    class="mt-8 grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-x-7 gap-y-11"
                 >
                     <Link
+                        v-for="recipe in filteredRecipes"
+                        :key="recipe.id"
                         :href="RecipeController.show(recipe.id)"
-                        class="block focus-visible:rounded-2xl focus-visible:ring-3 focus-visible:ring-ring/25 focus-visible:outline-none"
+                        class="group flex flex-col gap-3.5 rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
                     >
-                        <div
-                            class="relative aspect-[4/3] overflow-hidden rounded-[1.5rem] bg-secondary"
-                        >
-                            <img
-                                v-if="recipe.primary_image"
-                                :src="recipe.primary_image.thumb_url"
-                                :alt="recipe.primary_image.alt"
-                                class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                        <div class="relative">
+                            <RecipePhoto
+                                :image="recipe.primary_image"
+                                :seed="recipe.id"
+                                use-thumbnail
+                                class="aspect-[4/3] rounded-2xl transition-transform duration-300 group-hover:scale-[1.015]"
                             />
-                            <div
-                                v-else
-                                class="absolute inset-0 flex items-end overflow-hidden bg-[linear-gradient(145deg,var(--color-secondary),var(--color-accent))] p-6"
-                            >
-                                <ChefHat
-                                    class="absolute -top-7 -right-5 size-32 rotate-12 text-foreground/6"
-                                />
-                                <span
-                                    class="max-w-[12ch] font-display text-2xl leading-tight font-bold text-secondary-foreground/80"
-                                >
-                                    {{ recipe.title }}
-                                </span>
-                            </div>
-
-                            <div class="absolute top-3 left-3 flex gap-2">
-                                <span
-                                    class="rounded-full px-3 py-1.5 text-[0.65rem] font-bold tracking-[0.12em] uppercase backdrop-blur-md"
-                                    :class="
-                                        recipe.status === 'published'
-                                            ? 'bg-[#f8f3e9]/90 text-[#2a372a]'
-                                            : 'bg-[#273127]/88 text-white'
-                                    "
-                                >
-                                    {{
-                                        recipe.status === 'published'
-                                            ? 'Ready'
-                                            : 'Draft'
-                                    }}
-                                </span>
-                            </div>
-
                             <span
-                                class="absolute right-3 bottom-3 flex size-10 translate-y-2 items-center justify-center rounded-full bg-background text-foreground opacity-0 shadow-lg transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100"
+                                v-if="recipe.status === 'draft'"
+                                class="absolute top-3 left-3 rounded-full bg-card px-2.5 py-0.5 text-xs font-semibold text-muted-foreground"
                             >
-                                <ArrowUpRight class="size-4" />
+                                Draft
                             </span>
                         </div>
-
-                        <div class="px-1 pt-5">
-                            <div class="flex items-start justify-between gap-4">
-                                <h2
-                                    class="font-display text-2xl leading-tight font-bold tracking-[-0.025em] transition-colors group-hover:text-primary"
-                                >
-                                    {{ recipe.title }}
-                                </h2>
-                                <span
-                                    v-if="recipe.visibility === 'private'"
-                                    class="mt-1 text-[0.65rem] font-bold tracking-[0.12em] text-muted-foreground uppercase"
-                                >
-                                    Private
-                                </span>
-                            </div>
-
+                        <div>
+                            <h3
+                                class="font-display text-[1.625rem] leading-[1.08] transition-colors group-hover:text-primary"
+                            >
+                                {{ recipe.title }}
+                            </h3>
                             <p
-                                class="mt-2 line-clamp-2 min-h-10 text-sm leading-5 text-muted-foreground"
+                                v-if="recipeMeta(recipe)"
+                                class="mt-2 text-sm text-muted-foreground"
                             >
-                                {{
-                                    recipe.description ||
-                                    'A recipe in progress, ready for your notes.'
-                                }}
+                                {{ recipeMeta(recipe) }}
                             </p>
-
-                            <div
-                                class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-muted-foreground"
-                            >
-                                <span
-                                    v-if="totalMinutes(recipe) !== null"
-                                    class="flex items-center gap-1.5"
-                                >
-                                    <Clock3 class="size-3.5" />
-                                    {{ totalMinutes(recipe) }} min
-                                </span>
-                                <span class="flex items-center gap-1.5">
-                                    <ChefHat class="size-3.5" />
-                                    {{ recipe.steps_count }} steps
-                                </span>
-                                <span
-                                    v-if="recipe.cookbooks.length"
-                                    class="flex items-center gap-1.5"
-                                >
-                                    <BookMarked class="size-3.5" />
-                                    {{ recipe.cookbooks[0].name }}
-                                    <span v-if="recipe.cookbooks.length > 1">
-                                        +{{ recipe.cookbooks.length - 1 }}
-                                    </span>
-                                </span>
-                            </div>
                         </div>
                     </Link>
-                </article>
+                </div>
+
+                <div
+                    v-else
+                    class="mt-8 grid min-h-72 place-items-center rounded-3xl border border-dashed border-input px-6 text-center"
+                >
+                    <div>
+                        <p class="font-display text-3xl">
+                            Nothing matches that.
+                        </p>
+                        <p class="mt-2 text-muted-foreground">
+                            Try another word, or look through everything.
+                        </p>
+                        <Button
+                            variant="outline"
+                            class="mt-5"
+                            @click="clearFilters"
+                        >
+                            Show all recipes
+                        </Button>
+                    </div>
+                </div>
             </section>
         </div>
     </AppLayout>

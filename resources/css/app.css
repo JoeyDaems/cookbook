@@ -9,11 +9,10 @@
 
 @theme inline {
     --font-sans:
-        Instrument Sans, ui-sans-serif, system-ui, sans-serif,
-        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-        'Noto Color Emoji';
+        Inter, ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
+        'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
-    --font-display: Georgia, 'Times New Roman', serif;
+    --font-display: 'Instrument Serif', Georgia, 'Times New Roman', serif;
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
@@ -43,127 +42,77 @@
     --color-destructive: var(--destructive);
     --color-destructive-foreground: var(--destructive-foreground);
 
+    --color-herb: var(--herb);
+    --color-herb-foreground: var(--herb-foreground);
+
+    --color-note: var(--note);
+    --color-note-foreground: var(--note-foreground);
+
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);
-
-    --color-chart-1: var(--chart-1);
-    --color-chart-2: var(--chart-2);
-    --color-chart-3: var(--chart-3);
-    --color-chart-4: var(--chart-4);
-    --color-chart-5: var(--chart-5);
-
-    --color-sidebar: var(--sidebar-background);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-ring: var(--sidebar-ring);
 }
 
 /*
-  The default border color has changed to `currentColor` in Tailwind CSS v4,
-  so we've added these compatibility styles to make sure everything still
-  looks the same as it did with Tailwind CSS v3.
-
-  If we ever want to remove these styles, we need to add an explicit border
-  color utility to any element that depends on these defaults.
+  Direction A ("Sunday"): paper, ink and one tomato accent.
+  - primary: the cooking accent (Start cooking, timers, step numbers).
+  - herb: done/checked states and "ready" status.
+  - note: the warm surface behind personal notes.
+  - accent/muted: quiet hover and chip surfaces.
 */
-@layer base {
-    *,
-    ::after,
-    ::before,
-    ::backdrop,
-    ::file-selector-button {
-        border-color: var(--color-gray-200, currentColor);
-    }
-}
-
-@layer utilities {
-    body,
-    html {
-        --font-sans:
-            'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
-            'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-            'Noto Color Emoji';
-    }
-}
-
 :root {
     color-scheme: light;
-    --background: #f4f1e9;
-    --foreground: #20281f;
-    --card: #fbf9f3;
-    --card-foreground: #20281f;
-    --popover: #fffdf8;
-    --popover-foreground: #20281f;
-    --primary: #bd492f;
-    --primary-foreground: #fffaf2;
-    --secondary: #dfe6d8;
-    --secondary-foreground: #293629;
-    --muted: #e9e4da;
-    --muted-foreground: #6d7168;
-    --accent: #e7d8c4;
-    --accent-foreground: #31392f;
-    --destructive: #b33a32;
-    --destructive-foreground: #fffaf4;
-    --border: #d8d2c6;
-    --input: #d3ccbf;
-    --ring: #bd492f;
-    --chart-1: #bd492f;
-    --chart-2: #536b4c;
-    --chart-3: #c69c58;
-    --chart-4: #84715b;
-    --chart-5: #8f4f39;
-    --radius: 0.75rem;
-    --sidebar-background: #263126;
-    --sidebar-foreground: #f5f1e8;
-    --sidebar-primary: #bd492f;
-    --sidebar-primary-foreground: #fffaf2;
-    --sidebar-accent: #344234;
-    --sidebar-accent-foreground: #f5f1e8;
-    --sidebar-border: #445144;
-    --sidebar-ring: #d66548;
-    --sidebar: #263126;
+    --background: #fbfaf6;
+    --foreground: #1b1b18;
+    --card: #ffffff;
+    --card-foreground: #1b1b18;
+    --popover: #ffffff;
+    --popover-foreground: #1b1b18;
+    --primary: #b83a1e;
+    --primary-foreground: #ffffff;
+    --secondary: #e9efe6;
+    --secondary-foreground: #2f4a3a;
+    --muted: #f3f0e8;
+    --muted-foreground: #66655e;
+    --accent: #f3f0e8;
+    --accent-foreground: #1b1b18;
+    --destructive: #a3261a;
+    --destructive-foreground: #ffffff;
+    --herb: #2f4a3a;
+    --herb-foreground: #ffffff;
+    --note: #fff8e6;
+    --note-foreground: #6e5a1e;
+    --border: #e8e5dd;
+    --input: #dad6cc;
+    --ring: #b83a1e;
+    --radius: 1rem;
 }
 
 .dark {
     color-scheme: dark;
-    --background: #151a15;
-    --foreground: #f1eee6;
-    --card: #1e251e;
-    --card-foreground: #f1eee6;
-    --popover: #222a22;
-    --popover-foreground: #f1eee6;
-    --primary: #df6a4e;
+    --background: #141411;
+    --foreground: #f3efe6;
+    --card: #1d1d19;
+    --card-foreground: #f3efe6;
+    --popover: #22221d;
+    --popover-foreground: #f3efe6;
+    --primary: #e46a4c;
     --primary-foreground: #1b1512;
-    --secondary: #344234;
-    --secondary-foreground: #f1eee6;
-    --muted: #293129;
-    --muted-foreground: #adb4aa;
-    --accent: #4b4032;
-    --accent-foreground: #f5eee4;
-    --destructive: #df6258;
+    --secondary: #24302a;
+    --secondary-foreground: #c9dccf;
+    --muted: #26261f;
+    --muted-foreground: #a9a59a;
+    --accent: #2a2a23;
+    --accent-foreground: #f3efe6;
+    --destructive: #ef6b5b;
     --destructive-foreground: #1b1512;
-    --border: #394339;
-    --input: #485248;
-    --ring: #df6a4e;
-    --chart-1: #df6a4e;
-    --chart-2: #92ad86;
-    --chart-3: #d3ab6b;
-    --chart-4: #b7a28a;
-    --chart-5: #c77c63;
-    --sidebar-background: #101510;
-    --sidebar-foreground: #f1eee6;
-    --sidebar-primary: #df6a4e;
-    --sidebar-primary-foreground: #1b1512;
-    --sidebar-accent: #273127;
-    --sidebar-accent-foreground: #f1eee6;
-    --sidebar-border: #394339;
-    --sidebar-ring: #df6a4e;
-    --sidebar: #101510;
+    --herb: #7fae8c;
+    --herb-foreground: #0e1711;
+    --note: #2a2516;
+    --note-foreground: #e9d49a;
+    --border: #2f2e28;
+    --input: #3d3c34;
+    --ring: #e46a4c;
 }
 
 @layer base {
@@ -176,28 +125,19 @@
     body {
         @apply bg-background text-foreground antialiased;
         min-height: 100svh;
-        background-image:
-            radial-gradient(
-                circle at 8% 3%,
-                color-mix(in srgb, var(--accent) 26%, transparent) 0,
-                transparent 30%
-            ),
-            radial-gradient(
-                circle at 92% 96%,
-                color-mix(in srgb, var(--secondary) 24%, transparent) 0,
-                transparent 32%
-            );
-        background-attachment: fixed;
     }
     ::selection {
-        background: color-mix(in srgb, var(--primary) 55%, white);
-        color: var(--primary-foreground);
+        background: color-mix(in srgb, var(--primary) 22%, transparent);
+        color: var(--foreground);
     }
 }
 
 @layer utilities {
+    /* Instrument Serif ships one weight; never let the browser fake bold. */
     .font-display {
         font-family: var(--font-display);
+        font-weight: 400;
+        font-synthesis-weight: none;
     }
 
     .page-enter {
