@@ -115,6 +115,24 @@ class RecipeImportWithClaudeTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->where('canReadPhotos', false));
     }
 
+    public function test_one_address_gets_fifty_reads_a_day_however_many_accounts_it_uses()
+    {
+        config(['services.anthropic.key' => null]);
+        $accounts = User::factory()->count(6)->create();
+
+        foreach ($accounts->take(5) as $user) {
+            for ($read = 0; $read < 10; $read++) {
+                $this->actingAs($user)
+                    ->post(route('recipes.import.text'), ['text' => '2 eggs. Whisk.'])
+                    ->assertRedirect();
+            }
+        }
+
+        $this->actingAs($accounts->last())
+            ->post(route('recipes.import.text'), ['text' => '2 eggs. Whisk.'])
+            ->assertTooManyRequests();
+    }
+
     /**
      * Swap the SDK's HTTP transport for one that answers with a Messages API
      * response whose text block is the given JSON, and records what was sent.

@@ -30,6 +30,15 @@ class EmailVerificationTest extends TestCase
         $response->assertOk();
     }
 
+    public function test_the_cookbook_waits_for_a_verified_email()
+    {
+        $user = User::factory()->unverified()->create();
+
+        $this->actingAs($user)
+            ->get(route('recipes.index'))
+            ->assertRedirect(route('verification.notice'));
+    }
+
     public function test_email_can_be_verified()
     {
         $user = User::factory()->unverified()->create();

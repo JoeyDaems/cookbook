@@ -2,8 +2,11 @@
 
 namespace Tests\Feature\Settings;
 
+use App\Models\Recipe;
+use App\Models\RecipeImage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ProfileUpdateTest extends TestCase
@@ -88,6 +91,19 @@ class ProfileUpdateTest extends TestCase
 
         $this->assertGuest();
         $this->assertNull($user->fresh());
+    }
+
+    public function test_deleting_an_account_removes_its_recipe_photos()
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $image = RecipeImage::factory()->for(Recipe::factory()->for($user))->create();
+        Storage::disk('public')->put($image->path, 'photo');
+        Storage::disk('public')->put($image->thumb_path, 'thumb');
+
+        $this->actingAs($user)->delete(route('profile.destroy'), ['password' => 'password']);
+
+        Storage::disk('public')->assertMissing([$image->path, $image->thumb_path]);
     }
 
     public function test_correct_password_must_be_provided_to_delete_account()
