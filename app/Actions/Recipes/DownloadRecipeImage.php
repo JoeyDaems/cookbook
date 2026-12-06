@@ -3,9 +3,7 @@
 namespace App\Actions\Recipes;
 
 use App\Concerns\GuardsPublicUrls;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Http;
 
 /**
  * Downloads a recipe photo from another site (the cover of an imported
@@ -25,21 +23,15 @@ class DownloadRecipeImage
      */
     public function download(string $url): ?UploadedFile
     {
-        if (! $this->isPublicUrl($url)) {
-            return null;
-        }
+        $response = $this->getPublicUrl($url);
 
-        try {
-            $response = Http::timeout(10)
-                ->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; CookbookImporter/1.0)'])
-                ->get($url);
-        } catch (ConnectionException) {
+        if ($response === null || ! $response->successful()) {
             return null;
         }
 
         $body = $response->body();
 
-        if (! $response->successful() || $body === '' || strlen($body) > self::MAX_BYTES) {
+        if ($body === '' || strlen($body) > self::MAX_BYTES) {
             return null;
         }
 

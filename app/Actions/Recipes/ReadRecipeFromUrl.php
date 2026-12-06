@@ -5,8 +5,6 @@ namespace App\Actions\Recipes;
 use App\Concerns\GuardsPublicUrls;
 use DateInterval;
 use Exception;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\Http;
 
 /**
  * Reads a recipe from a web page through the schema.org Recipe data
@@ -22,19 +20,9 @@ class ReadRecipeFromUrl
      */
     public function read(string $url): ?array
     {
-        if (! $this->isPublicUrl($url)) {
-            return null;
-        }
+        $response = $this->getPublicUrl($url);
 
-        try {
-            $response = Http::timeout(10)
-                ->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; CookbookImporter/1.0)'])
-                ->get($url);
-        } catch (ConnectionException) {
-            return null;
-        }
-
-        if (! $response->successful()) {
+        if ($response === null || ! $response->successful()) {
             return null;
         }
 

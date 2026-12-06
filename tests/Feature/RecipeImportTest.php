@@ -98,6 +98,36 @@ class RecipeImportTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_a_redirect_to_a_local_address_is_not_followed()
+    {
+        Http::fake([
+            '93.184.215.14/*' => Http::response('', 302, ['Location' => 'http://169.254.169.254/latest/meta-data/']),
+        ]);
+
+        $this->actingAs(User::factory()->create())
+            ->post(route('recipes.import'), ['url' => 'https://93.184.215.14/leek-stew'])
+            ->assertSessionHasErrors('url');
+
+        Http::assertSentCount(1);
+    }
+
+    public function test_a_redirect_to_another_public_page_is_followed()
+    {
+        $jsonLd = json_encode(['@type' => 'Recipe', 'name' => 'Leek stew']);
+
+        Http::fake([
+            '93.184.215.14/old' => Http::response('', 301, ['Location' => '/leek-stew']),
+            '93.184.215.14/leek-stew' => Http::response("<script type=\"application/ld+json\">{$jsonLd}</script>"),
+        ]);
+
+        $this->actingAs(User::factory()->create())
+            ->post(route('recipes.import'), ['url' => 'https://93.184.215.14/old'])
+            ->assertRedirect(route('recipes.create'))
+            ->assertSessionHasNoErrors();
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://93.184.215.14/leek-stew');
+    }
+
     public function test_the_source_link_is_saved_with_the_recipe()
     {
         $user = User::factory()->create();

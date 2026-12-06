@@ -14,12 +14,12 @@ Route::get('/', function (Request $request) {
         : to_route('login');
 })->name('home');
 
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', fn () => to_route('recipes.index'))->name('dashboard');
     Route::resource('cookbooks', CookbookController::class)->except(['create', 'edit']);
-    Route::post('recipes/import', [RecipeImportController::class, 'store'])->name('recipes.import');
-    Route::post('recipes/import/photo', [RecipeImportController::class, 'storePhoto'])->middleware('throttle:10,1')->name('recipes.import.photo');
-    Route::post('recipes/import/text', [RecipeImportController::class, 'storeText'])->middleware('throttle:10,1')->name('recipes.import.text');
+    Route::post('recipes/import', [RecipeImportController::class, 'store'])->middleware('throttle:10,1')->name('recipes.import');
+    Route::post('recipes/import/photo', [RecipeImportController::class, 'storePhoto'])->middleware('throttle:read-recipe')->name('recipes.import.photo');
+    Route::post('recipes/import/text', [RecipeImportController::class, 'storeText'])->middleware('throttle:read-recipe')->name('recipes.import.text');
     Route::resource('recipes', RecipeController::class);
     Route::get('recipes/{recipe}/cook', [RecipeController::class, 'cook'])->name('recipes.cook');
     Route::post('recipes/{recipe}/cooks', [RecipeCookController::class, 'store'])->name('recipes.cooks.store');
