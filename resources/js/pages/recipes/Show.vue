@@ -1,434 +1,501 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
-    BookMarked,
-    ChefHat,
-    Clock3,
+    Check,
+    ChevronLeft,
+    ListPlus,
     Minus,
     Pencil,
+    Play,
     Plus,
+    Timer,
     Trash2,
-    Users,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import CookbookController from '@/actions/App/Http/Controllers/CookbookController';
 import RecipeController from '@/actions/App/Http/Controllers/RecipeController';
+import ShoppingListController from '@/actions/App/Http/Controllers/ShoppingListController';
+import RecipePhoto from '@/components/recipes/RecipePhoto.vue';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { clampServings, scaleIngredientAmount } from '@/lib/recipe-servings';
-import type { BreadcrumbItem, Recipe } from '@/types';
+import { formatCookedAt } from '@/lib/recipe-history';
+import { clampServings, formatIngredientQuantity } from '@/lib/recipe-servings';
+import {
+    findStepIngredients,
+    findStepTimers,
+    formatDuration,
+} from '@/lib/recipe-steps';
+import { hostOf } from '@/lib/utils';
+import type { Recipe } from '@/types';
 
 type Props = {
     recipe: Recipe;
+    isOnShoppingList: boolean;
 };
 
 const props = defineProps<Props>();
-const minimumServings = 1;
-const maximumServings = 99;
-const selectedServings = ref<number | null>(props.recipe.servings);
 
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Recipes',
-        href: RecipeController.index(),
-    },
-    {
-        title: props.recipe.title,
-        href: RecipeController.show(props.recipe.id),
-    },
-];
+const servings = ref<number | null>(props.recipe.servings);
+
+// "Cooked 6 times · last on Tuesday · needs tweaks"
+const cookHistory = computed(() => {
+    const lastCook = props.recipe.last_cook;
+
+    if (!lastCook) {
+        return null;
+    }
+
+    const count = props.recipe.cooks_count;
+
+    return [
+        count === 1 ? 'Cooked once' : `Cooked ${count} times`,
+        `last ${formatCookedAt(lastCook.cooked_at)}`,
+        lastCook.verdict === 'tweaks' ? 'needs tweaks' : null,
+    ]
+        .filter(Boolean)
+        .join(' · ');
+});
+const canAdjustServings = computed(
+    () => props.recipe.servings !== null && props.recipe.servings > 0,
+);
+const scaleFactor = computed(() =>
+    canAdjustServings.value && servings.value !== null
+        ? servings.value / props.recipe.servings!
+        : 1,
+);
+
+const ingredients = computed(() =>
+    props.recipe.ingredients.map((ingredient) => ({
+        ...ingredient,
+        quantity: formatIngredientQuantity(
+            ingredient.amount,
+            ingredient.unit,
+            scaleFactor.value,
+        ),
+    })),
+);
+
+const steps = computed(() =>
+    props.recipe.steps.map((step) => ({
+        ...step,
+        timers: findStepTimers(step.instruction),
+        uses: findStepIngredients(step.instruction, ingredients.value),
+    })),
+);
+
+// Ticked-off ingredients while gathering; local to this visit on purpose.
+// Adds the ingredients at the servings shown; adding again updates them.
+const isAddingToList = ref(false);
+
+function addToShoppingList(): void {
+    const action = ShoppingListController.addRecipe(props.recipe.id);
+
+    router.visit(action.url, {
+        method: action.method,
+        data: { servings: servings.value },
+        preserveScroll: true,
+        onStart: () => (isAddingToList.value = true),
+        onFinish: () => (isAddingToList.value = false),
+    });
+}
+
+const gatheredIngredientIds = ref(new Set<number>());
+
+function toggleGathered(ingredientId: number): void {
+    const gathered = new Set(gatheredIngredientIds.value);
+
+    if (gathered.has(ingredientId)) {
+        gathered.delete(ingredientId);
+    } else {
+        gathered.add(ingredientId);
+    }
+
+    gatheredIngredientIds.value = gathered;
+}
+
+function changeServings(by: number): void {
+    if (servings.value !== null) {
+        servings.value = clampServings(servings.value + by);
+    }
+}
+
+// Cook mode picks up the servings chosen here.
+const cookHref = computed(() =>
+    RecipeController.cook(props.recipe.id, {
+        query:
+            servings.value !== props.recipe.servings
+                ? { servings: servings.value }
+                : {},
+    }),
+);
+
+function minutesLabel(minutes: number | null): string {
+    return minutes === null ? '—' : formatDuration(minutes * 60);
+}
 
 function destroyRecipe(): void {
     if (!window.confirm(`Delete "${props.recipe.title}"?`)) {
         return;
     }
 
-    const action = RecipeController.destroy(props.recipe.id);
-
-    router.visit(action.url, {
-        method: action.method,
-    });
-}
-
-function totalMinutes(): number | null {
-    if (
-        props.recipe.prep_minutes === null &&
-        props.recipe.cook_minutes === null
-    ) {
-        return null;
-    }
-
-    return (props.recipe.prep_minutes ?? 0) + (props.recipe.cook_minutes ?? 0);
-}
-
-const canAdjustServings = computed(
-    () => props.recipe.servings !== null && props.recipe.servings > 0,
-);
-
-const servingsInput = computed({
-    get: (): string => selectedServings.value?.toString() ?? '',
-    set: (value: string | number): void => {
-        if (!canAdjustServings.value) {
-            return;
-        }
-
-        const parsedValue = Number.parseInt(String(value), 10);
-
-        if (Number.isNaN(parsedValue)) {
-            return;
-        }
-
-        selectedServings.value = clampServings(
-            parsedValue,
-            minimumServings,
-            maximumServings,
-        );
-    },
-});
-
-const scaledIngredients = computed(() =>
-    props.recipe.ingredients.map((ingredient) => {
-        const amount =
-            canAdjustServings.value && selectedServings.value !== null
-                ? scaleIngredientAmount(
-                      ingredient.amount,
-                      selectedServings.value / props.recipe.servings!,
-                  )
-                : ingredient.amount;
-
-        return {
-            ...ingredient,
-            scaledAmount: amount,
-        };
-    }),
-);
-
-function setSelectedServings(value: number): void {
-    if (!canAdjustServings.value) {
-        return;
-    }
-
-    selectedServings.value = clampServings(
-        value,
-        minimumServings,
-        maximumServings,
-    );
+    router.visit(RecipeController.destroy(props.recipe.id));
 }
 </script>
 
 <template>
     <Head :title="recipe.title" />
 
-    <AppLayout :breadcrumbs="breadcrumbs">
-        <div
-            class="page-enter flex flex-1 flex-col px-4 py-6 sm:px-6 lg:px-8 lg:py-10"
-        >
-            <section
-                class="overflow-hidden rounded-[2rem] border border-border/70 bg-card/70 shadow-[0_32px_80px_-62px_rgba(32,40,31,0.75)] lg:grid lg:min-h-[32rem] lg:grid-cols-[1.08fr_0.92fr]"
-            >
-                <div class="flex flex-col justify-between p-7 sm:p-10 lg:p-12">
-                    <div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span
-                                class="rounded-full bg-secondary px-3 py-1.5 text-[0.65rem] font-bold tracking-[0.14em] text-secondary-foreground uppercase"
-                            >
-                                {{
-                                    recipe.status === 'published'
-                                        ? 'Ready to cook'
-                                        : 'Draft recipe'
-                                }}
-                            </span>
-                            <span
-                                class="text-[0.65rem] font-bold tracking-[0.14em] text-muted-foreground uppercase"
-                            >
-                                {{ recipe.visibility }}
-                            </span>
-                        </div>
-
-                        <h1
-                            class="mt-7 max-w-3xl font-display text-5xl leading-[0.96] font-bold tracking-[-0.055em] sm:text-6xl xl:text-7xl"
-                        >
-                            {{ recipe.title }}
-                        </h1>
-                        <p
-                            class="mt-6 max-w-2xl text-base leading-7 text-muted-foreground"
-                        >
-                            {{
-                                recipe.description ||
-                                'A recipe in progress. Add a short note about what makes it worth cooking again.'
-                            }}
-                        </p>
-                    </div>
-
-                    <div class="mt-10">
-                        <dl
-                            class="grid max-w-2xl grid-cols-2 gap-x-6 gap-y-5 border-y border-border/80 py-5 sm:grid-cols-4"
-                        >
-                            <div>
-                                <dt
-                                    class="flex items-center gap-1.5 text-xs text-muted-foreground"
-                                >
-                                    <Clock3 class="size-3.5" />
-                                    Prep
-                                </dt>
-                                <dd class="mt-1 text-sm font-bold">
-                                    {{
-                                        recipe.prep_minutes !== null
-                                            ? `${recipe.prep_minutes} min`
-                                            : '—'
-                                    }}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt
-                                    class="flex items-center gap-1.5 text-xs text-muted-foreground"
-                                >
-                                    <ChefHat class="size-3.5" />
-                                    Cook
-                                </dt>
-                                <dd class="mt-1 text-sm font-bold">
-                                    {{
-                                        recipe.cook_minutes !== null
-                                            ? `${recipe.cook_minutes} min`
-                                            : '—'
-                                    }}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt
-                                    class="flex items-center gap-1.5 text-xs text-muted-foreground"
-                                >
-                                    <Clock3 class="size-3.5" />
-                                    Total
-                                </dt>
-                                <dd class="mt-1 text-sm font-bold">
-                                    {{
-                                        totalMinutes() !== null
-                                            ? `${totalMinutes()} min`
-                                            : '—'
-                                    }}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt
-                                    class="flex items-center gap-1.5 text-xs text-muted-foreground"
-                                >
-                                    <Users class="size-3.5" />
-                                    Serves
-                                </dt>
-                                <dd class="mt-1 text-sm font-bold">
-                                    {{ recipe.servings ?? '—' }}
-                                </dd>
-                            </div>
-                        </dl>
-
-                        <div class="mt-6 flex flex-wrap gap-3">
-                            <Button as-child>
-                                <Link :href="RecipeController.edit(recipe.id)">
-                                    <Pencil class="size-4" />
-                                    Edit recipe
-                                </Link>
-                            </Button>
-                            <Button variant="ghost" @click="destroyRecipe">
-                                <Trash2 class="size-4" />
-                                Delete
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-
-                <div
-                    class="relative min-h-80 overflow-hidden bg-secondary lg:min-h-full"
+    <AppLayout>
+        <div class="page-enter px-4 pb-24 sm:px-8">
+            <div class="flex items-center gap-2 py-4">
+                <Link
+                    :href="RecipeController.index()"
+                    class="-ml-2 flex h-11 items-center gap-1 rounded-xl px-2 font-medium text-muted-foreground transition-colors hover:text-foreground"
                 >
-                    <img
-                        v-if="recipe.primary_image"
-                        :src="recipe.primary_image.url"
-                        :alt="recipe.primary_image.alt"
-                        class="absolute inset-0 h-full w-full object-cover transition-transform duration-700 hover:scale-[1.025]"
-                    />
-                    <div
-                        v-else
-                        class="absolute inset-0 flex items-center justify-center overflow-hidden bg-[linear-gradient(145deg,#52664e,#8a7355)]"
+                    <ChevronLeft class="size-5" />
+                    Recipes
+                </Link>
+                <div class="ml-auto flex gap-2">
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Delete recipe"
+                        class="text-muted-foreground"
+                        @click="destroyRecipe"
                     >
-                        <ChefHat class="size-44 text-white/15" />
-                        <div
-                            class="absolute inset-6 rounded-[1.5rem] border border-white/15"
-                        />
-                    </div>
+                        <Trash2 />
+                    </Button>
+                    <Button as-child variant="outline">
+                        <Link :href="RecipeController.edit(recipe.id)">
+                            <Pencil />
+                            Edit
+                        </Link>
+                    </Button>
                 </div>
+            </div>
+
+            <section
+                class="flex flex-wrap items-center gap-x-14 gap-y-10 pt-6 pb-16"
+            >
+                <div class="min-w-0 flex-[999_1_30rem]">
+                    <div
+                        v-if="
+                            recipe.cookbooks.length || recipe.status === 'draft'
+                        "
+                        class="flex flex-wrap gap-2"
+                    >
+                        <span
+                            v-if="recipe.status === 'draft'"
+                            class="rounded-full border border-dashed border-input px-3 py-1 text-sm font-medium text-muted-foreground"
+                        >
+                            Draft
+                        </span>
+                        <Link
+                            v-for="cookbook in recipe.cookbooks"
+                            :key="cookbook.id"
+                            :href="CookbookController.show(cookbook.id)"
+                            class="rounded-full bg-secondary px-3 py-1 text-sm font-medium text-secondary-foreground transition-opacity hover:opacity-80"
+                        >
+                            {{ cookbook.name }}
+                        </Link>
+                    </div>
+
+                    <h1
+                        class="mt-6 font-display text-[3.25rem] leading-[0.95] tracking-[-0.02em] text-balance sm:text-7xl lg:text-[5rem]"
+                    >
+                        {{ recipe.title }}
+                    </h1>
+                    <p
+                        v-if="recipe.description"
+                        class="mt-6 max-w-xl text-lg leading-relaxed text-foreground/80"
+                    >
+                        {{ recipe.description }}
+                    </p>
+                    <a
+                        v-if="hostOf(recipe.source_url)"
+                        :href="recipe.source_url ?? undefined"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="mt-3 inline-block text-sm text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground"
+                    >
+                        From {{ hostOf(recipe.source_url) }}
+                    </a>
+
+                    <dl class="mt-8 flex flex-wrap gap-x-10 gap-y-4">
+                        <div>
+                            <dt
+                                class="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase"
+                            >
+                                Prep
+                            </dt>
+                            <dd class="mt-1 font-display text-3xl leading-none">
+                                {{ minutesLabel(recipe.prep_minutes) }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt
+                                class="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase"
+                            >
+                                Cook
+                            </dt>
+                            <dd class="mt-1 font-display text-3xl leading-none">
+                                {{ minutesLabel(recipe.cook_minutes) }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt
+                                class="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase"
+                            >
+                                Serves
+                            </dt>
+                            <dd class="mt-1 font-display text-3xl leading-none">
+                                {{ servings ?? '—' }}
+                            </dd>
+                        </div>
+                    </dl>
+
+                    <Button
+                        v-if="recipe.steps.length"
+                        as-child
+                        size="lg"
+                        class="mt-10"
+                    >
+                        <Link :href="cookHref">
+                            <Play class="fill-current" />
+                            Start cooking
+                        </Link>
+                    </Button>
+                </div>
+
+                <RecipePhoto
+                    :image="recipe.primary_image"
+                    :seed="recipe.id"
+                    class="aspect-square max-w-[35rem] flex-[1_1_22rem] rounded-[1.75rem]"
+                />
             </section>
 
             <div
-                class="mt-12 grid gap-12 xl:grid-cols-[23rem_minmax(0,1fr)] xl:items-start"
+                class="flex flex-wrap items-start gap-x-16 gap-y-12 border-t border-border pt-14"
             >
-                <aside class="grid gap-8 xl:sticky xl:top-30">
-                    <section>
-                        <div
-                            class="flex items-end justify-between gap-4 border-b border-border pb-4"
+                <section
+                    aria-labelledby="ingredients-heading"
+                    class="flex-[1_1_20rem] rounded-3xl border border-border bg-card p-6 sm:p-7 lg:sticky lg:top-28"
+                >
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-3"
+                    >
+                        <h2
+                            id="ingredients-heading"
+                            class="font-display text-4xl"
                         >
-                            <div>
-                                <p
-                                    class="text-[0.65rem] font-bold tracking-[0.18em] text-primary uppercase"
-                                >
-                                    Gather
-                                </p>
-                                <h2
-                                    class="mt-1 font-display text-3xl font-bold"
-                                >
-                                    Ingredients
-                                </h2>
-                            </div>
-
-                            <div
-                                v-if="canAdjustServings"
-                                class="flex items-center gap-1"
+                            Ingredients
+                        </h2>
+                        <div
+                            v-if="canAdjustServings"
+                            role="group"
+                            aria-label="Servings"
+                            class="flex items-center gap-1 rounded-full bg-muted p-1"
+                        >
+                            <button
+                                type="button"
+                                aria-label="Fewer servings"
+                                :disabled="servings === 1"
+                                class="grid size-9 place-items-center rounded-full bg-card transition-opacity disabled:opacity-40"
+                                @click="changeServings(-1)"
                             >
-                                <Button
-                                    variant="outline"
-                                    size="icon-sm"
-                                    :disabled="
-                                        selectedServings === minimumServings
-                                    "
-                                    aria-label="Decrease servings"
-                                    @click="
-                                        setSelectedServings(
-                                            (selectedServings ??
-                                                minimumServings) - 1,
-                                        )
-                                    "
-                                >
-                                    <Minus class="size-3.5" />
-                                </Button>
-                                <Input
-                                    v-model="servingsInput"
-                                    type="number"
-                                    min="1"
-                                    max="99"
-                                    inputmode="numeric"
-                                    aria-label="Servings"
-                                    class="h-8 w-14 appearance-none rounded-full px-1 text-center text-xs font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                                />
-                                <Button
-                                    variant="outline"
-                                    size="icon-sm"
-                                    :disabled="
-                                        selectedServings === maximumServings
-                                    "
-                                    aria-label="Increase servings"
-                                    @click="
-                                        setSelectedServings(
-                                            (selectedServings ??
-                                                minimumServings) + 1,
-                                        )
-                                    "
-                                >
-                                    <Plus class="size-3.5" />
-                                </Button>
-                            </div>
+                                <Minus class="size-4" />
+                            </button>
+                            <span
+                                aria-live="polite"
+                                class="min-w-24 text-center font-medium tabular-nums"
+                            >
+                                {{ servings }}
+                                {{ servings === 1 ? 'serving' : 'servings' }}
+                            </span>
+                            <button
+                                type="button"
+                                aria-label="More servings"
+                                :disabled="servings === 99"
+                                class="grid size-9 place-items-center rounded-full bg-card transition-opacity disabled:opacity-40"
+                                @click="changeServings(1)"
+                            >
+                                <Plus class="size-4" />
+                            </button>
                         </div>
+                    </div>
 
-                        <ul class="divide-y divide-border/75">
-                            <li
-                                v-for="ingredient in scaledIngredients"
-                                :key="ingredient.id"
-                                class="py-4"
+                    <ul v-if="ingredients.length" class="mt-5">
+                        <li
+                            v-for="ingredient in ingredients"
+                            :key="ingredient.id"
+                            class="border-t border-border/70"
+                        >
+                            <button
+                                type="button"
+                                :aria-pressed="
+                                    gatheredIngredientIds.has(ingredient.id)
+                                "
+                                class="flex w-full items-start gap-3.5 py-3.5 text-left"
+                                @click="toggleGathered(ingredient.id)"
                             >
-                                <div class="flex gap-4">
+                                <span
+                                    class="mt-0.5 grid size-[1.375rem] shrink-0 place-items-center rounded-full border-[1.5px] transition-colors"
+                                    :class="
+                                        gatheredIngredientIds.has(ingredient.id)
+                                            ? 'border-herb bg-herb text-herb-foreground'
+                                            : 'border-input text-transparent'
+                                    "
+                                >
+                                    <Check class="size-3.5 stroke-[3]" />
+                                </span>
+                                <span
+                                    class="transition-colors"
+                                    :class="
+                                        gatheredIngredientIds.has(ingredient.id)
+                                            ? 'text-muted-foreground line-through decoration-input'
+                                            : ''
+                                    "
+                                >
+                                    <strong
+                                        v-if="ingredient.quantity"
+                                        class="font-semibold tabular-nums"
+                                    >
+                                        {{ ingredient.quantity }}
+                                    </strong>
+                                    {{ ingredient.name
+                                    }}<span
+                                        v-if="ingredient.notes"
+                                        class="text-muted-foreground"
+                                        >, {{ ingredient.notes }}</span
+                                    >
+                                </span>
+                            </button>
+                        </li>
+                    </ul>
+                    <p v-else class="mt-5 text-muted-foreground">
+                        No ingredients yet.
+                    </p>
+                    <p
+                        v-if="ingredients.length"
+                        class="mt-4 text-sm text-muted-foreground"
+                    >
+                        Tap to tick off as you gather.
+                    </p>
+                    <div
+                        v-if="ingredients.length"
+                        class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/70 pt-5"
+                    >
+                        <Button
+                            variant="outline"
+                            :disabled="isAddingToList"
+                            @click="addToShoppingList"
+                        >
+                            <ListPlus />
+                            {{
+                                isOnShoppingList
+                                    ? 'Update shopping list'
+                                    : 'Add to shopping list'
+                            }}
+                        </Button>
+                        <Link
+                            v-if="isOnShoppingList"
+                            :href="ShoppingListController.index()"
+                            class="text-sm font-medium underline decoration-border underline-offset-4 hover:decoration-current"
+                        >
+                            On your list · view it
+                        </Link>
+                    </div>
+                </section>
+
+                <section
+                    aria-labelledby="method-heading"
+                    class="min-w-0 flex-[999_1_30rem]"
+                >
+                    <h2 id="method-heading" class="font-display text-4xl">
+                        Method
+                    </h2>
+                    <ol v-if="steps.length" class="mt-6">
+                        <li
+                            v-for="(step, index) in steps"
+                            :key="step.id"
+                            class="flex gap-7 border-t border-border py-7"
+                        >
+                            <span
+                                aria-hidden="true"
+                                class="w-10 shrink-0 font-display text-[3.5rem] leading-[0.8] text-primary"
+                            >
+                                {{ index + 1 }}
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-lg leading-relaxed">
+                                    {{ step.instruction }}
+                                </p>
+                                <div
+                                    v-if="
+                                        step.timers.length || step.uses.length
+                                    "
+                                    class="mt-3.5 flex flex-wrap gap-2 text-sm"
+                                >
                                     <span
-                                        class="w-20 shrink-0 text-sm font-bold text-primary"
+                                        v-for="timer in step.timers"
+                                        :key="timer.label"
+                                        class="flex h-8 items-center gap-1.5 rounded-full bg-primary/10 px-3 font-medium text-primary"
+                                    >
+                                        <Timer class="size-4" />
+                                        {{ formatDuration(timer.seconds) }}
+                                    </span>
+                                    <span
+                                        v-for="ingredient in step.uses"
+                                        :key="ingredient.id"
+                                        class="flex h-8 items-center rounded-full bg-muted px-3 text-foreground/80"
                                     >
                                         {{
                                             [
-                                                ingredient.scaledAmount,
-                                                ingredient.unit,
+                                                ingredient.quantity,
+                                                ingredient.name,
                                             ]
                                                 .filter(Boolean)
-                                                .join(' ') || '—'
+                                                .join(' ')
                                         }}
                                     </span>
-                                    <div class="min-w-0">
-                                        <p class="text-sm font-semibold">
-                                            {{ ingredient.name }}
-                                        </p>
-                                        <p
-                                            v-if="ingredient.notes"
-                                            class="mt-1 text-xs leading-5 text-muted-foreground"
-                                        >
-                                            {{ ingredient.notes }}
-                                        </p>
-                                    </div>
                                 </div>
-                            </li>
-                        </ul>
-                    </section>
-
-                    <section class="border-t border-border pt-6">
-                        <div class="flex items-center gap-2">
-                            <BookMarked class="size-4 text-primary" />
-                            <h2 class="text-sm font-bold">Filed in</h2>
-                        </div>
-
-                        <div
-                            v-if="recipe.cookbooks.length"
-                            class="mt-3 flex flex-wrap gap-2"
-                        >
-                            <Link
-                                v-for="cookbook in recipe.cookbooks"
-                                :key="cookbook.id"
-                                :href="CookbookController.show(cookbook.id)"
-                                class="rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold text-secondary-foreground transition-colors hover:bg-accent"
-                            >
-                                {{ cookbook.name }}
-                            </Link>
-                        </div>
-                        <p
-                            v-else
-                            class="mt-2 text-sm leading-6 text-muted-foreground"
-                        >
-                            Not in a cookbook yet.
-                            <Link
-                                :href="CookbookController.index()"
-                                class="font-semibold text-foreground underline decoration-primary/40 underline-offset-4"
-                            >
-                                Browse cookbooks
-                            </Link>
-                        </p>
-                    </section>
-                </aside>
-
-                <section>
-                    <div class="border-b border-border pb-5">
-                        <p
-                            class="text-[0.65rem] font-bold tracking-[0.18em] text-primary uppercase"
-                        >
-                            Make
-                        </p>
-                        <h2
-                            class="mt-1 font-display text-4xl font-bold sm:text-5xl"
-                        >
-                            Method
-                        </h2>
-                    </div>
-
-                    <ol class="divide-y divide-border/75">
-                        <li
-                            v-for="step in recipe.steps"
-                            :key="step.id"
-                            class="grid gap-5 py-8 sm:grid-cols-[4rem_minmax(0,1fr)] sm:py-10"
-                        >
-                            <span
-                                class="font-display text-4xl font-bold text-primary/70 sm:text-5xl"
-                            >
-                                {{ String(step.position).padStart(2, '0') }}
-                            </span>
-                            <p
-                                class="max-w-3xl text-base leading-8 text-foreground/90 sm:text-lg sm:leading-9"
-                            >
-                                {{ step.instruction }}
-                            </p>
+                            </div>
                         </li>
                     </ol>
+                    <p v-else class="mt-6 text-muted-foreground">
+                        No steps yet.
+                        <Link
+                            :href="RecipeController.edit(recipe.id)"
+                            class="font-medium text-primary hover:underline"
+                        >
+                            Add the method
+                        </Link>
+                    </p>
+
+                    <aside
+                        v-if="recipe.notes || recipe.last_cook"
+                        aria-labelledby="notes-heading"
+                        class="mt-10 rounded-3xl bg-note p-6 text-note-foreground sm:p-7"
+                    >
+                        <h3
+                            id="notes-heading"
+                            class="font-display text-[1.75rem]"
+                        >
+                            Your notes
+                        </h3>
+                        <p
+                            v-if="recipe.notes"
+                            class="mt-2 text-lg leading-relaxed whitespace-pre-line"
+                        >
+                            {{ recipe.notes }}
+                        </p>
+                        <p
+                            v-if="recipe.last_cook"
+                            class="mt-3 text-sm opacity-80"
+                        >
+                            {{ cookHistory }}
+                        </p>
+                    </aside>
                 </section>
             </div>
         </div>

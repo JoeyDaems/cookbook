@@ -14,14 +14,14 @@ defineProps<{
 
 <template>
     <AuthLayout
-        title="Verify email"
-        description="Please verify your email address by clicking on the link we just emailed to you."
+        title="Check your inbox"
+        description="We sent you a link to confirm your email address."
     >
         <Head title="Email verification" />
 
         <div
             v-if="status === 'verification-link-sent'"
-            class="mb-4 text-center text-sm font-medium text-green-600"
+            class="mb-6 rounded-2xl bg-secondary px-4 py-3 font-medium text-secondary-foreground"
         >
             A new verification link has been sent to the email address you
             provided during registration.

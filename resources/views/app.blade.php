@@ -19,18 +19,19 @@
             })();
         </script>
 
-        {{-- Inline style to set the HTML background color based on our theme in app.css --}}
+        {{-- Inline style to match the --background tokens in app.css before the CSS loads --}}
         <style>
             html {
-                background-color: oklch(1 0 0);
+                background-color: #fbfaf6;
             }
 
             html.dark {
-                background-color: oklch(0.145 0 0);
+                background-color: #141411;
             }
         </style>
 
-        <meta name="theme-color" content="#f4f1e9">
+        <meta name="theme-color" content="#fbfaf6" media="(prefers-color-scheme: light)">
+        <meta name="theme-color" content="#141411" media="(prefers-color-scheme: dark)">
 
         <title data-inertia>{{ config('app.name', 'Cookbook') }}</title>
 
@@ -39,7 +40,7 @@
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
         <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600,700" rel="stylesheet" />
+        <link href="https://fonts.bunny.net/css?family=instrument-serif:400,400i|inter:400,500,600" rel="stylesheet" />
 
         @vite(['resources/js/app.ts', "resources/js/pages/{$page['component']}.vue"])
         @inertiaHead

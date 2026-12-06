@@ -1,325 +1,418 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
-import {
-    ArrowUpRight,
-    BookOpen,
-    ChefHat,
-    Pencil,
-    Plus,
-    Search,
-    Trash2,
-} from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Check, ChevronLeft, Plus, Search, X } from '@lucide/vue';
+import { computed, nextTick, ref } from 'vue';
 import CookbookController from '@/actions/App/Http/Controllers/CookbookController';
 import RecipeController from '@/actions/App/Http/Controllers/RecipeController';
+import InputError from '@/components/InputError.vue';
+import RecipePhoto from '@/components/recipes/RecipePhoto.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { filterCookbookRecipes } from '@/lib/library-filters';
-import type { LibrarySort } from '@/lib/library-filters';
-import type { BreadcrumbItem, Cookbook, RecipeStatus } from '@/types';
+import {
+    filterCookbookRecipes,
+    totalRecipeMinutes,
+} from '@/lib/library-filters';
+import { formatDuration } from '@/lib/recipe-steps';
+import { pluralize } from '@/lib/utils';
+import type { Cookbook, CookbookRecipeListItem } from '@/types';
 
 type Props = {
     cookbook: Cookbook;
+    availableRecipes: CookbookRecipeListItem[];
 };
 
 const props = defineProps<Props>();
 
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Cookbooks',
-        href: CookbookController.index(),
-    },
-    {
-        title: props.cookbook.name,
-        href: CookbookController.show(props.cookbook.id),
-    },
-];
-
-const query = ref('');
-const status = ref<'all' | RecipeStatus>('all');
-const sort = ref<LibrarySort>('recent');
-
-const filteredRecipes = computed(() =>
-    filterCookbookRecipes(props.cookbook.recipes, {
-        query: query.value,
-        status: status.value,
-        sort: sort.value,
-    }),
+const recipeIds = computed(() =>
+    props.cookbook.recipes.map((recipe) => recipe.id),
 );
 
+/** Saves the cookbook with a new set of recipes, staying on this page. */
+function saveRecipes(ids: number[], onSuccess?: () => void): void {
+    const action = CookbookController.update(props.cookbook.id);
+
+    router.visit(action.url, {
+        method: action.method,
+        data: {
+            name: props.cookbook.name,
+            recipe_ids: [...new Set(ids)].sort((left, right) => left - right),
+        },
+        preserveScroll: true,
+        onSuccess,
+    });
+}
+
+function removeRecipe(id: number): void {
+    saveRecipes(recipeIds.value.filter((recipeId) => recipeId !== id));
+}
+
+// Rename in place: the title becomes an input.
+const isRenaming = ref(false);
+const nameInput = ref<InstanceType<typeof Input> | null>(null);
+const renameForm = useForm({ name: props.cookbook.name });
+
+function startRenaming(): void {
+    renameForm.name = props.cookbook.name;
+    renameForm.clearErrors();
+    isRenaming.value = true;
+    void nextTick(() =>
+        (nameInput.value?.$el as HTMLInputElement | undefined)?.select(),
+    );
+}
+
+function rename(): void {
+    const action = CookbookController.update(props.cookbook.id);
+
+    renameForm
+        .transform((data) => ({
+            name: data.name.trim(),
+            recipe_ids: recipeIds.value,
+        }))
+        .submit(action.method, action.url, {
+            preserveScroll: true,
+            onSuccess: () => (isRenaming.value = false),
+        });
+}
+
+// The "Add recipes" panel opens by itself while the cookbook is empty.
+const isAdding = ref(
+    props.cookbook.recipes.length === 0 && props.availableRecipes.length > 0,
+);
+const pickerQuery = ref('');
+const picked = ref<number[]>([]);
+
+const candidates = computed(() =>
+    filterCookbookRecipes(
+        props.availableRecipes.filter(
+            (recipe) => !recipeIds.value.includes(recipe.id),
+        ),
+        { query: pickerQuery.value, status: 'all', sort: 'recent' },
+    ),
+);
+
+const hasCandidates = computed(
+    () => props.availableRecipes.length > recipeIds.value.length,
+);
+
+function addPicked(): void {
+    saveRecipes([...recipeIds.value, ...picked.value], () => {
+        picked.value = [];
+        pickerQuery.value = '';
+    });
+}
+
 function destroyCookbook(): void {
-    if (!window.confirm(`Delete "${props.cookbook.name}"?`)) {
+    if (
+        !window.confirm(
+            `Delete "${props.cookbook.name}"? The recipes in it stay in your library.`,
+        )
+    ) {
         return;
     }
 
     const action = CookbookController.destroy(props.cookbook.id);
 
-    router.visit(action.url, {
-        method: action.method,
-    });
+    router.visit(action.url, { method: action.method });
 }
 
-function formatDate(value: string): string {
-    return new Intl.DateTimeFormat(undefined, {
-        dateStyle: 'medium',
-    }).format(new Date(value));
+function recipeMeta(recipe: CookbookRecipeListItem): string {
+    const minutes = totalRecipeMinutes(recipe);
+
+    return [
+        minutes ? formatDuration(minutes * 60) : null,
+        recipe.servings ? `Serves ${recipe.servings}` : null,
+        recipe.status === 'draft' ? 'Draft' : null,
+    ]
+        .filter(Boolean)
+        .join(' · ');
 }
 </script>
 
 <template>
     <Head :title="cookbook.name" />
 
-    <AppLayout :breadcrumbs="breadcrumbs">
-        <div
-            class="page-enter flex flex-1 flex-col px-4 py-6 sm:px-6 lg:px-8 lg:py-10"
-        >
+    <AppLayout>
+        <div class="page-enter px-4 pb-24 sm:px-8">
             <section
-                class="relative overflow-hidden rounded-[2rem] bg-[#273227] px-7 py-10 text-white sm:px-10 lg:px-14 lg:py-14"
+                class="flex flex-wrap items-end justify-between gap-x-10 gap-y-6 border-b border-border pt-10 pb-10 sm:pt-12"
             >
-                <BookOpen
-                    class="absolute -right-8 -bottom-12 size-72 -rotate-6 text-white/6"
-                />
-                <div
-                    class="absolute top-0 right-0 size-80 rounded-full bg-[#bd492f]/18 blur-3xl"
-                />
+                <div class="min-w-0 flex-[1_1_28rem]">
+                    <Link
+                        :href="CookbookController.index()"
+                        class="-ml-1 inline-flex items-center gap-1 font-medium text-muted-foreground hover:text-foreground"
+                    >
+                        <ChevronLeft class="size-5" />
+                        All cookbooks
+                    </Link>
 
-                <div
-                    class="relative z-10 flex flex-col gap-10 lg:flex-row lg:items-end lg:justify-between"
-                >
-                    <div class="max-w-4xl">
-                        <p
-                            class="text-xs font-bold tracking-[0.22em] text-[#f08b6f] uppercase"
-                        >
-                            Personal cookbook
-                        </p>
-                        <h1
-                            class="mt-5 font-display text-5xl leading-[0.95] font-bold tracking-[-0.055em] sm:text-6xl lg:text-7xl"
-                        >
-                            {{ cookbook.name }}
-                        </h1>
-                        <p
-                            class="mt-6 max-w-xl text-sm leading-7 text-white/65"
-                        >
-                            A collection of {{ cookbook.recipes.length }}
-                            {{
-                                cookbook.recipes.length === 1
-                                    ? 'recipe'
-                                    : 'recipes'
-                            }}, gathered for the way you actually cook.
-                        </p>
-
-                        <div
-                            class="mt-8 flex flex-wrap gap-x-7 gap-y-3 text-xs text-white/60"
-                        >
-                            <span>
-                                {{ cookbook.recipes.length }}
-                                {{
-                                    cookbook.recipes.length === 1
-                                        ? 'recipe'
-                                        : 'recipes'
-                                }}
-                            </span>
-                            <span
-                                >Updated
-                                {{ formatDate(cookbook.updated_at) }}</span
-                            >
-                        </div>
-                    </div>
-
-                    <div class="flex flex-wrap gap-3">
+                    <form
+                        v-if="isRenaming"
+                        class="mt-4 flex flex-wrap items-center gap-3"
+                        @submit.prevent="rename"
+                    >
+                        <label for="cookbook-name" class="sr-only">
+                            Cookbook name
+                        </label>
+                        <Input
+                            id="cookbook-name"
+                            ref="nameInput"
+                            v-model="renameForm.name"
+                            class="h-16 max-w-xl flex-1 font-display text-4xl sm:text-5xl"
+                            @keydown.esc="isRenaming = false"
+                        />
                         <Button
-                            variant="secondary"
-                            as-child
-                            class="border-white/10 bg-white text-[#20281f] hover:bg-white/90"
+                            type="submit"
+                            variant="ink"
+                            :disabled="renameForm.processing"
                         >
-                            <Link :href="CookbookController.edit(cookbook.id)">
-                                <Pencil class="size-4" />
-                                Edit cookbook
-                            </Link>
+                            <Check />
+                            Save
                         </Button>
                         <Button
+                            type="button"
                             variant="ghost"
-                            class="text-white hover:bg-white/10 hover:text-white"
-                            @click="destroyCookbook"
+                            @click="isRenaming = false"
                         >
-                            <Trash2 class="size-4" />
-                            Delete
+                            Cancel
                         </Button>
-                    </div>
-                </div>
-            </section>
+                        <InputError
+                            :message="renameForm.errors.name"
+                            class="w-full"
+                        />
+                    </form>
+                    <h1
+                        v-else
+                        class="mt-4 font-display text-[3.25rem] leading-[0.95] tracking-[-0.02em] sm:text-7xl"
+                    >
+                        {{ cookbook.name }}
+                    </h1>
 
-            <section
-                class="mt-8 flex flex-col gap-4 border-b border-border/80 pb-6 lg:flex-row lg:items-center lg:justify-between"
-            >
-                <div class="relative w-full max-w-xl">
-                    <Search
-                        class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-                    />
-                    <Input
-                        id="cookbook-recipe-search"
-                        v-model="query"
-                        type="search"
-                        placeholder="Search this cookbook"
-                        class="pl-10"
-                    />
+                    <p class="mt-4 text-lg text-muted-foreground">
+                        {{ pluralize(cookbook.recipes.length, 'recipe') }}
+                    </p>
                 </div>
 
                 <div class="flex flex-wrap gap-2">
-                    <select
-                        id="cookbook-recipe-status"
-                        v-model="status"
-                        aria-label="Filter by status"
-                        class="h-10 rounded-full border border-input bg-card/60 px-3.5 text-sm font-medium outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15"
+                    <Button
+                        variant="ghost"
+                        class="text-muted-foreground hover:text-destructive"
+                        @click="destroyCookbook"
                     >
-                        <option value="all">All statuses</option>
-                        <option value="draft">Drafts</option>
-                        <option value="published">Ready to cook</option>
-                    </select>
-                    <select
-                        id="cookbook-recipe-sort"
-                        v-model="sort"
-                        aria-label="Sort recipes"
-                        class="h-10 rounded-full border border-input bg-card/60 px-3.5 text-sm font-medium outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15"
+                        Delete
+                    </Button>
+                    <Button
+                        v-if="!isRenaming"
+                        variant="outline"
+                        @click="startRenaming"
                     >
-                        <option value="recent">Recently updated</option>
-                        <option value="title">Alphabetical</option>
-                    </select>
-                </div>
-            </section>
-
-            <div class="flex items-center justify-between gap-4 py-6">
-                <p class="text-sm text-muted-foreground">
-                    <span class="font-semibold text-foreground">
-                        {{ filteredRecipes.length }}
-                    </span>
-                    {{ filteredRecipes.length === 1 ? 'recipe' : 'recipes' }}
-                </p>
-                <Button variant="outline" as-child size="sm">
-                    <Link :href="CookbookController.edit(cookbook.id)">
-                        <Plus class="size-3.5" />
+                        Rename
+                    </Button>
+                    <Button
+                        variant="ink"
+                        :aria-expanded="isAdding"
+                        aria-controls="add-recipes"
+                        @click="isAdding = !isAdding"
+                    >
+                        <Plus />
                         Add recipes
-                    </Link>
-                </Button>
-            </div>
-
-            <section
-                v-if="cookbook.recipes.length === 0"
-                class="grid min-h-[22rem] place-items-center border-y border-dashed border-border py-14 text-center"
-            >
-                <div class="max-w-md">
-                    <span
-                        class="mx-auto mb-6 flex size-14 items-center justify-center rounded-full bg-secondary"
-                    >
-                        <BookOpen class="size-6" />
-                    </span>
-                    <h2 class="font-display text-3xl font-bold">
-                        This cookbook is ready to fill
-                    </h2>
-                    <p class="mt-3 text-sm leading-6 text-muted-foreground">
-                        Add recipes from your library to turn this into a useful
-                        collection for the next time you cook.
-                    </p>
-                    <Button as-child class="mt-6">
-                        <Link :href="CookbookController.edit(cookbook.id)">
-                            <Plus class="size-4" />
-                            Add recipes
-                        </Link>
                     </Button>
                 </div>
             </section>
 
-            <section
-                v-else-if="filteredRecipes.length === 0"
-                class="grid min-h-[18rem] place-items-center border-y border-dashed border-border py-12 text-center"
+            <div
+                class="grid gap-x-12 gap-y-10 pt-10"
+                :class="isAdding && 'lg:grid-cols-[minmax(0,1fr)_22rem]'"
             >
-                <div>
-                    <h2 class="font-display text-2xl font-bold">
-                        No recipe found
-                    </h2>
-                    <p class="mt-2 text-sm text-muted-foreground">
-                        Adjust the search or status filter.
-                    </p>
-                </div>
-            </section>
-
-            <section
-                v-else
-                class="stagger-enter grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 xl:grid-cols-3"
-            >
-                <article
-                    v-for="recipe in filteredRecipes"
-                    :key="recipe.id"
-                    class="group min-w-0"
-                >
-                    <Link
-                        :href="RecipeController.show(recipe.id)"
-                        class="block focus-visible:rounded-2xl focus-visible:ring-3 focus-visible:ring-ring/25 focus-visible:outline-none"
+                <section aria-label="Recipes in this cookbook" class="min-w-0">
+                    <div
+                        v-if="cookbook.recipes.length"
+                        class="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-x-7 gap-y-11"
                     >
                         <div
-                            class="relative aspect-[4/3] overflow-hidden rounded-[1.5rem] bg-secondary"
+                            v-for="recipe in cookbook.recipes"
+                            :key="recipe.id"
+                            class="group relative"
                         >
-                            <img
-                                v-if="recipe.primary_image"
-                                :src="recipe.primary_image.thumb_url"
-                                :alt="recipe.primary_image.alt"
-                                class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-                            />
-                            <div
-                                v-else
-                                class="absolute inset-0 flex items-end overflow-hidden bg-[linear-gradient(145deg,var(--color-secondary),var(--color-accent))] p-6"
+                            <Link
+                                :href="RecipeController.show(recipe.id)"
+                                class="flex flex-col gap-3.5 rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
                             >
-                                <ChefHat
-                                    class="absolute -top-7 -right-5 size-32 rotate-12 text-foreground/6"
+                                <RecipePhoto
+                                    :image="recipe.primary_image"
+                                    :seed="recipe.id"
+                                    use-thumbnail
+                                    class="aspect-[4/3] rounded-2xl transition-transform duration-300 group-hover:scale-[1.015]"
                                 />
-                                <span
-                                    class="max-w-[12ch] font-display text-2xl leading-tight font-bold text-secondary-foreground/80"
-                                >
-                                    {{ recipe.title }}
+                                <span>
+                                    <span
+                                        class="block font-display text-[1.625rem] leading-[1.08] transition-colors group-hover:text-primary"
+                                    >
+                                        {{ recipe.title }}
+                                    </span>
+                                    <span
+                                        v-if="recipeMeta(recipe)"
+                                        class="mt-2 block text-sm text-muted-foreground"
+                                    >
+                                        {{ recipeMeta(recipe) }}
+                                    </span>
                                 </span>
-                            </div>
-
-                            <span
-                                class="absolute top-3 left-3 rounded-full bg-background/90 px-3 py-1.5 text-[0.65rem] font-bold tracking-[0.12em] uppercase backdrop-blur-md"
+                            </Link>
+                            <Button
+                                variant="secondary"
+                                size="icon-sm"
+                                class="absolute top-3 right-3 bg-card/90 opacity-100 backdrop-blur group-focus-within:opacity-100 group-hover:opacity-100 md:opacity-0"
+                                :aria-label="`Remove ${recipe.title} from this cookbook`"
+                                @click="removeRecipe(recipe.id)"
                             >
-                                {{
-                                    recipe.status === 'published'
-                                        ? 'Ready'
-                                        : 'Draft'
-                                }}
-                            </span>
-                            <span
-                                class="absolute right-3 bottom-3 flex size-10 translate-y-2 items-center justify-center rounded-full bg-background opacity-0 shadow-lg transition-all group-hover:translate-y-0 group-hover:opacity-100"
-                            >
-                                <ArrowUpRight class="size-4" />
-                            </span>
+                                <X />
+                            </Button>
                         </div>
+                    </div>
 
-                        <div class="px-1 pt-5">
-                            <h2
-                                class="font-display text-2xl leading-tight font-bold tracking-[-0.025em] transition-colors group-hover:text-primary"
-                            >
-                                {{ recipe.title }}
-                            </h2>
-                            <p
-                                class="mt-2 line-clamp-2 min-h-10 text-sm leading-5 text-muted-foreground"
-                            >
+                    <div
+                        v-else
+                        class="grid min-h-72 place-items-center rounded-3xl border border-dashed border-input px-6 text-center"
+                    >
+                        <div>
+                            <p class="font-display text-3xl">
+                                Nothing on this shelf yet.
+                            </p>
+                            <p class="mt-2 text-muted-foreground">
                                 {{
-                                    recipe.description ||
-                                    'A recipe ready for your notes.'
+                                    availableRecipes.length
+                                        ? 'Pick a few recipes that belong together.'
+                                        : 'Save a recipe first, then file it here.'
                                 }}
                             </p>
-                            <p
-                                class="mt-4 text-xs font-medium text-muted-foreground"
+                            <Button
+                                v-if="!availableRecipes.length"
+                                as-child
+                                variant="outline"
+                                class="mt-5"
                             >
-                                {{ recipe.ingredients_count }} ingredients ·
-                                {{ recipe.steps_count }} steps
-                            </p>
+                                <Link :href="RecipeController.create()">
+                                    Add a recipe
+                                </Link>
+                            </Button>
                         </div>
-                    </Link>
-                </article>
-            </section>
+                    </div>
+                </section>
+
+                <aside
+                    v-if="isAdding"
+                    id="add-recipes"
+                    aria-labelledby="add-recipes-heading"
+                    class="flex h-fit flex-col gap-4 rounded-3xl border border-border bg-card p-5 lg:sticky lg:top-24"
+                >
+                    <div class="flex items-center justify-between">
+                        <h2
+                            id="add-recipes-heading"
+                            class="font-display text-[1.75rem]"
+                        >
+                            Add recipes
+                        </h2>
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label="Close"
+                            @click="isAdding = false"
+                        >
+                            <X />
+                        </Button>
+                    </div>
+
+                    <template v-if="hasCandidates">
+                        <div class="relative">
+                            <label for="recipe-picker-search" class="sr-only">
+                                Search your recipes
+                            </label>
+                            <Search
+                                class="pointer-events-none absolute top-1/2 left-3.5 size-4.5 -translate-y-1/2 text-muted-foreground"
+                            />
+                            <Input
+                                id="recipe-picker-search"
+                                v-model="pickerQuery"
+                                type="search"
+                                placeholder="Search your recipes"
+                                class="pl-10"
+                            />
+                        </div>
+
+                        <ul
+                            class="-mx-2 flex max-h-[26rem] flex-col overflow-y-auto"
+                        >
+                            <li v-for="recipe in candidates" :key="recipe.id">
+                                <label
+                                    class="flex cursor-pointer items-center gap-3 rounded-xl p-2 hover:bg-accent has-focus-visible:ring-3 has-focus-visible:ring-ring/30"
+                                >
+                                    <input
+                                        v-model="picked"
+                                        type="checkbox"
+                                        :value="recipe.id"
+                                        class="size-4.5 shrink-0 accent-foreground"
+                                    />
+                                    <RecipePhoto
+                                        :image="recipe.primary_image"
+                                        :seed="recipe.id"
+                                        use-thumbnail
+                                        class="size-12 shrink-0 rounded-xl"
+                                    />
+                                    <span class="min-w-0">
+                                        <span
+                                            class="block truncate font-medium"
+                                        >
+                                            {{ recipe.title }}
+                                        </span>
+                                        <span
+                                            v-if="recipeMeta(recipe)"
+                                            class="block text-sm text-muted-foreground"
+                                        >
+                                            {{ recipeMeta(recipe) }}
+                                        </span>
+                                    </span>
+                                </label>
+                            </li>
+                            <li
+                                v-if="!candidates.length"
+                                class="px-2 py-6 text-center text-sm text-muted-foreground"
+                            >
+                                Nothing matches that.
+                            </li>
+                        </ul>
+
+                        <Button :disabled="!picked.length" @click="addPicked">
+                            {{
+                                picked.length
+                                    ? `Add ${pluralize(picked.length, 'recipe')} to ${cookbook.name}`
+                                    : 'Pick recipes to add'
+                            }}
+                        </Button>
+                    </template>
+
+                    <p
+                        v-else-if="!availableRecipes.length"
+                        class="text-muted-foreground"
+                    >
+                        Your library is empty.
+                        <Link
+                            :href="RecipeController.create()"
+                            class="font-medium text-foreground underline underline-offset-4"
+                        >
+                            Add your first recipe
+                        </Link>
+                    </p>
+                    <p v-else class="text-muted-foreground">
+                        Every recipe you have is already in here.
+                        <Link
+                            :href="RecipeController.create()"
+                            class="font-medium text-foreground underline underline-offset-4"
+                        >
+                            Add a new one
+                        </Link>
+                    </p>
+                </aside>
+            </div>
         </div>
     </AppLayout>
 </template>

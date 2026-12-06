@@ -100,6 +100,35 @@ class RecipeManagementTest extends TestCase
             );
     }
 
+    public function test_users_can_open_cook_mode_for_their_recipe()
+    {
+        $user = User::factory()->create();
+        $recipe = Recipe::factory()->for($user)->create(['title' => 'Lemon Pasta']);
+
+        $recipe->steps()->create([
+            'position' => 1,
+            'instruction' => 'Boil the pasta for 9 minutes.',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('recipes.cook', $recipe))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('recipes/Cook')
+                ->where('recipe.title', 'Lemon Pasta')
+                ->where('recipe.steps.0.instruction', 'Boil the pasta for 9 minutes.'),
+            );
+    }
+
+    public function test_users_cannot_cook_other_users_recipes()
+    {
+        $recipe = Recipe::factory()->create();
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('recipes.cook', $recipe))
+            ->assertForbidden();
+    }
+
     public function test_recipe_show_page_handles_missing_servings()
     {
         $user = User::factory()->create();
@@ -137,16 +166,18 @@ class RecipeManagementTest extends TestCase
         $response = $this->actingAs($user)->post(route('recipes.store'), $this->recipePayload([
             'status' => 'published',
             'visibility' => 'public',
+            'notes' => 'Double the cumin.',
         ]));
 
         $recipe = Recipe::query()->firstOrFail();
 
-        $response->assertRedirect(route('recipes.edit', $recipe));
+        $response->assertRedirect(route('recipes.show', $recipe));
 
         $this->assertDatabaseHas('recipes', [
             'id' => $recipe->id,
             'user_id' => $user->id,
             'title' => 'Weeknight Chili',
+            'notes' => 'Double the cumin.',
             'status' => 'published',
             'visibility' => 'public',
         ]);
@@ -155,6 +186,21 @@ class RecipeManagementTest extends TestCase
         $this->assertDatabaseCount('recipe_ingredients', 2);
         $this->assertDatabaseCount('recipe_steps', 2);
         $this->assertDatabaseCount('cookbook_recipe', 0);
+    }
+
+    public function test_zero_prep_and_cook_minutes_are_kept()
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post(route('recipes.store'), $this->recipePayload([
+            'prep_minutes' => 0,
+            'cook_minutes' => 0,
+        ]));
+
+        $this->assertDatabaseHas('recipes', [
+            'prep_minutes' => 0,
+            'cook_minutes' => 0,
+        ]);
     }
 
     public function test_users_can_create_recipes_in_multiple_cookbooks()

@@ -21,6 +21,11 @@ class SyncRecipePrimaryImage
     private const THUMB_MAX_HEIGHT = 720;
 
     /**
+     * Replace, remove, or relabel the recipe's single primary image.
+     *
+     * Returns the files written during this sync (to clean up if the surrounding
+     * transaction fails) and the files that became orphaned (to delete after commit).
+     *
      * @return array{stored: list<array{disk: string, path: string}>, deleted: list<array{disk: string, path: string}>}
      */
     public function sync(
@@ -30,70 +35,33 @@ class SyncRecipePrimaryImage
         bool $removeImage = false,
     ): array {
         $primaryImage = $recipe->primaryImage()->first();
+        $previousFiles = $primaryImage instanceof RecipeImage ? $this->filesForImage($primaryImage) : [];
 
         if ($uploadedImage === null) {
             if ($removeImage && $primaryImage instanceof RecipeImage) {
-                $deletedFiles = $this->filesForImage($primaryImage);
-
                 $primaryImage->delete();
 
-                return [
-                    'stored' => [],
-                    'deleted' => $deletedFiles,
-                ];
+                return ['stored' => [], 'deleted' => $previousFiles];
             }
 
-            if ($primaryImage instanceof RecipeImage) {
-                $primaryImage->update([
-                    'alt' => $this->normalizeAlt($alt),
-                ]);
-            }
+            $primaryImage?->update(['alt' => $this->normalizeAlt($alt)]);
 
-            return [
-                'stored' => [],
-                'deleted' => [],
-            ];
+            return ['stored' => [], 'deleted' => []];
         }
 
         $storedImage = $this->storeImage($recipe, $uploadedImage);
-        $deletedFiles = $primaryImage instanceof RecipeImage
-            ? $this->filesForImage($primaryImage)
-            : [];
 
-        if ($primaryImage instanceof RecipeImage) {
-            $recipe->images()
-                ->where('id', '!=', $primaryImage->id)
-                ->update(['is_primary' => false]);
-
-            $recipe->images()->whereKey($primaryImage->id)->update([
-                ...$storedImage,
-                'alt' => $this->normalizeAlt($alt),
-                'position' => 1,
-                'is_primary' => true,
-            ]);
-        } else {
-            $recipe->images()->update(['is_primary' => false]);
-
-            $recipe->images()->create([
-                ...$storedImage,
-                'alt' => $this->normalizeAlt($alt),
-                'position' => 1,
-                'is_primary' => true,
-            ]);
-        }
+        $recipe->images()->updateOrCreate(
+            ['is_primary' => true],
+            [...$storedImage, 'alt' => $this->normalizeAlt($alt), 'position' => 1],
+        );
 
         return [
             'stored' => [
-                [
-                    'disk' => $storedImage['disk'],
-                    'path' => $storedImage['path'],
-                ],
-                [
-                    'disk' => $storedImage['disk'],
-                    'path' => $storedImage['thumb_path'],
-                ],
+                ['disk' => $storedImage['disk'], 'path' => $storedImage['path']],
+                ['disk' => $storedImage['disk'], 'path' => $storedImage['thumb_path']],
             ],
-            'deleted' => $deletedFiles,
+            'deleted' => $previousFiles,
         ];
     }
 
@@ -124,14 +92,8 @@ class SyncRecipePrimaryImage
     private function filesForImage(RecipeImage $image): array
     {
         return [
-            [
-                'disk' => $image->disk,
-                'path' => $image->path,
-            ],
-            [
-                'disk' => $image->disk,
-                'path' => $image->thumb_path,
-            ],
+            ['disk' => $image->disk, 'path' => $image->path],
+            ['disk' => $image->disk, 'path' => $image->thumb_path],
         ];
     }
 
@@ -152,8 +114,8 @@ class SyncRecipePrimaryImage
             throw new RuntimeException('Unable to determine image dimensions.');
         }
 
-        $sourceImage = $this->createSourceImage($sourcePath, $uploadedImage->getMimeType() ?? $imageInfo['mime']);
-        $sourceImage = $this->applyOrientation($sourceImage, $sourcePath, $uploadedImage->getMimeType() ?? $imageInfo['mime']);
+        $mimeType = $uploadedImage->getMimeType() ?? $imageInfo['mime'];
+        $sourceImage = $this->applyOrientation($this->createSourceImage($sourcePath, $mimeType), $sourcePath, $mimeType);
 
         $width = imagesx($sourceImage);
         $height = imagesy($sourceImage);
@@ -166,20 +128,17 @@ class SyncRecipePrimaryImage
         $basename = (string) Str::uuid();
         $path = $directory.'/'.$basename.'.webp';
         $thumbPath = $directory.'/'.$basename.'-thumb.webp';
+        $displayContents = $this->encodeWebp($displayImage['image']);
 
-        Storage::disk($disk)->put($path, $this->encodeWebp($displayImage['image']));
+        Storage::disk($disk)->put($path, $displayContents);
         Storage::disk($disk)->put($thumbPath, $this->encodeWebp($thumbImage['image']));
-
-        imagedestroy($sourceImage);
-        imagedestroy($displayImage['image']);
-        imagedestroy($thumbImage['image']);
 
         return [
             'disk' => $disk,
             'path' => $path,
             'thumb_path' => $thumbPath,
             'mime_type' => 'image/webp',
-            'size' => $uploadedImage->getSize() ?? 0,
+            'size' => strlen($displayContents),
             'width' => $displayImage['width'],
             'height' => $displayImage['height'],
         ];

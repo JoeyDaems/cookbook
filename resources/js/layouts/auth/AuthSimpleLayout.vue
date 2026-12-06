@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { BookOpenCheck, Sparkles, UtensilsCrossed } from '@lucide/vue';
-import AppLogoIcon from '@/components/AppLogoIcon.vue';
+import AppLogo from '@/components/AppLogo.vue';
 import { home } from '@/routes';
 
+/**
+ * The frame for login, sign-up and the other account screens: a drawn plate
+ * on the left (wide screens only) and the form on the right. Pass a plain
+ * `title`, or use the `title` slot when part of it should be italic.
+ */
 defineProps<{
     title?: string;
     description?: string;
@@ -11,108 +15,50 @@ defineProps<{
 </script>
 
 <template>
-    <main class="grid min-h-svh bg-background lg:grid-cols-[1.18fr_0.82fr]">
-        <section
-            class="relative hidden min-h-svh overflow-hidden bg-[#1f281f] lg:flex lg:flex-col lg:justify-between"
+    <div class="flex min-h-svh bg-background">
+        <div
+            aria-hidden="true"
+            class="relative hidden flex-[1_1_30rem] place-items-center overflow-hidden bg-[#f3d9cf] text-[#1b1b18] lg:grid dark:bg-[#2b1f1a] dark:text-[#f3efe6]"
         >
-            <img
-                src="/images/cookbook-auth-hero.webp"
-                alt="A handwritten recipe notebook beside a bowl of tomato pasta in a warm kitchen"
-                class="absolute inset-0 h-full w-full object-cover object-center"
-            />
+            <AppLogo class="absolute top-10 left-12" />
             <div
-                class="absolute inset-0 bg-[linear-gradient(90deg,rgba(14,20,14,0.88)_0%,rgba(14,20,14,0.58)_46%,rgba(14,20,14,0.08)_100%)]"
-            />
-            <div
-                class="absolute inset-0 bg-[linear-gradient(0deg,rgba(13,17,13,0.76)_0%,transparent_44%,rgba(13,17,13,0.2)_100%)]"
-            />
-
-            <div class="relative z-10 p-10 xl:p-14">
-                <Link
-                    :href="home()"
-                    class="inline-flex items-center gap-3 text-white"
-                >
-                    <span
-                        class="flex size-11 items-center justify-center rounded-xl bg-white text-[#20281f]"
-                    >
-                        <AppLogoIcon class="size-6" />
-                    </span>
-                    <span class="font-display text-2xl font-bold"
-                        >Cookbook</span
-                    >
-                </Link>
+                class="grid aspect-square w-[min(22rem,70%)] place-items-center rounded-full bg-[#fffdf8] shadow-[0_50px_70px_-40px_rgb(60_30_10/0.6),inset_0_0_0_18px_#f6f1e6]"
+            >
+                <div
+                    class="aspect-square w-2/3 rounded-full bg-[radial-gradient(circle_at_30%_34%,#3e7b3a_0_6%,transparent_7%),radial-gradient(circle_at_62%_26%,#3e7b3a_0_4%,transparent_5%),radial-gradient(circle_at_56%_58%,#f7eedc_0_16%,transparent_17%),radial-gradient(circle_at_30%_66%,#e9b44c_0_7%,transparent_8%),radial-gradient(circle_at_74%_70%,#e9b44c_0_6%,transparent_7%),#d9452b]"
+                />
             </div>
+            <div
+                class="absolute -right-16 -bottom-16 grid size-56 place-items-center rounded-full bg-[#fffdf8] shadow-[inset_0_0_0_12px_#f6f1e6]"
+            >
+                <div class="size-3/5 rounded-full bg-[#7fb069]" />
+            </div>
+        </div>
 
-            <div class="relative z-10 max-w-2xl p-10 text-white xl:p-14">
-                <p
-                    class="mb-5 text-xs font-bold tracking-[0.24em] text-white/65 uppercase"
-                >
-                    A better home for your cooking
-                </p>
+        <main
+            class="flex flex-[1_1_28rem] items-center justify-center px-5 py-14 sm:px-8"
+        >
+            <div class="page-enter w-full max-w-sm">
+                <Link :href="home()" class="mb-12 inline-block lg:hidden">
+                    <AppLogo />
+                </Link>
+
                 <h1
-                    class="max-w-xl font-display text-5xl leading-[0.98] font-bold tracking-[-0.045em] xl:text-7xl"
+                    class="font-display text-[2.75rem] leading-[1.02] tracking-[-0.01em]"
                 >
-                    Keep the recipes you actually make.
+                    <slot name="title">{{ title }}</slot>
                 </h1>
-                <p class="mt-6 max-w-lg text-base leading-7 text-white/72">
-                    Capture the details, organize family favorites, and cook
-                    without digging through notes, screenshots, or browser tabs.
+                <p
+                    v-if="description"
+                    class="mt-3 text-lg text-muted-foreground"
+                >
+                    {{ description }}
                 </p>
 
-                <div class="mt-9 flex flex-wrap gap-x-7 gap-y-3 text-sm">
-                    <span class="inline-flex items-center gap-2 text-white/80">
-                        <UtensilsCrossed class="size-4 text-[#f08b6f]" />
-                        Cook-friendly recipes
-                    </span>
-                    <span class="inline-flex items-center gap-2 text-white/80">
-                        <BookOpenCheck class="size-4 text-[#f08b6f]" />
-                        Personal collections
-                    </span>
+                <div class="mt-9">
+                    <slot />
                 </div>
             </div>
-        </section>
-
-        <section
-            class="relative flex min-h-svh items-center justify-center p-5 sm:p-10"
-        >
-            <div
-                class="pointer-events-none absolute top-0 right-0 size-64 rounded-full bg-accent/30 blur-3xl"
-            />
-            <div class="page-enter relative w-full max-w-md">
-                <Link
-                    :href="home()"
-                    class="mb-12 inline-flex items-center gap-3 lg:hidden"
-                >
-                    <span
-                        class="flex size-10 items-center justify-center rounded-xl bg-foreground text-background"
-                    >
-                        <AppLogoIcon class="size-5" />
-                    </span>
-                    <span class="font-display text-xl font-bold">Cookbook</span>
-                </Link>
-
-                <div class="mb-9 space-y-3">
-                    <span
-                        class="inline-flex items-center gap-2 text-xs font-bold tracking-[0.2em] text-primary uppercase"
-                    >
-                        <Sparkles class="size-3.5" />
-                        Welcome home
-                    </span>
-                    <h1
-                        class="font-display text-4xl leading-tight font-bold tracking-[-0.04em] text-foreground"
-                    >
-                        {{ title }}
-                    </h1>
-                    <p
-                        v-if="description"
-                        class="max-w-sm text-sm leading-6 text-muted-foreground"
-                    >
-                        {{ description }}
-                    </p>
-                </div>
-
-                <slot />
-            </div>
-        </section>
-    </main>
+        </main>
+    </div>
 </template>

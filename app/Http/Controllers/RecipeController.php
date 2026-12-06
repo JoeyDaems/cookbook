@@ -2,16 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Recipes\DownloadRecipeImage;
+use App\Actions\Recipes\ReadRecipeWithClaude;
 use App\Actions\Recipes\SyncRecipePrimaryImage;
 use App\Http\Requests\StoreRecipeRequest;
 use App\Http\Requests\UpdateRecipeRequest;
 use App\Models\Cookbook;
 use App\Models\Recipe;
-use App\Models\RecipeImage;
+use App\Models\RecipeIngredient;
+use App\Models\RecipeStep;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
@@ -20,6 +22,7 @@ class RecipeController extends Controller
 {
     public function __construct(
         private SyncRecipePrimaryImage $syncRecipePrimaryImage,
+        private DownloadRecipeImage $downloadRecipeImage,
     ) {}
 
     public function index(Request $request): Response
@@ -32,7 +35,11 @@ class RecipeController extends Controller
             ->withCount(['ingredients', 'steps'])
             ->latest('updated_at')
             ->get()
-            ->map(fn (Recipe $recipe): array => $this->recipeListData($recipe))
+            ->map(fn (Recipe $recipe): array => [
+                ...$this->recipeSummary($recipe),
+                'ingredients_count' => $recipe->ingredients_count,
+                'steps_count' => $recipe->steps_count,
+            ])
             ->all();
 
         return Inertia::render('recipes/Index', [
@@ -40,109 +47,59 @@ class RecipeController extends Controller
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request, ReadRecipeWithClaude $claude): Response
     {
         $this->authorize('create', Recipe::class);
 
         return Inertia::render('recipes/Create', [
-            'availableCookbooks' => $this->availableCookbooks(request()),
+            'availableCookbooks' => $this->availableCookbooks($request),
+            'importedRecipe' => $request->session()->get('importedRecipe'),
+            'canReadPhotos' => $claude->isAvailable(),
         ]);
     }
 
     public function store(StoreRecipeRequest $request): RedirectResponse
     {
-        $storedFiles = [];
-        $filesToDelete = [];
+        $recipe = $this->persist($request, new Recipe(['user_id' => $request->user()->id]));
 
-        try {
-            $recipe = DB::transaction(function () use ($request, &$storedFiles, &$filesToDelete): Recipe {
-                $validated = $request->validated();
-
-                $recipe = $request->user()->recipes()->create(
-                    $this->recipeAttributes($validated)
-                );
-
-                $this->syncRecipeDetails($recipe, $validated);
-                $recipe->cookbooks()->sync($validated['cookbook_ids'] ?? []);
-
-                $imageSync = $this->syncRecipePrimaryImage->sync(
-                    $recipe,
-                    $request->file('image'),
-                    $validated['image_alt'] ?? null,
-                    (bool) ($validated['remove_image'] ?? false),
-                );
-
-                $storedFiles = $imageSync['stored'];
-                $filesToDelete = $imageSync['deleted'];
-
-                DB::afterCommit(fn () => $this->syncRecipePrimaryImage->cleanup($filesToDelete));
-
-                return $recipe;
-            });
-        } catch (Throwable $throwable) {
-            $this->syncRecipePrimaryImage->cleanup($storedFiles);
-
-            throw $throwable;
-        }
-
-        return to_route('recipes.edit', $recipe);
+        return to_route('recipes.show', $recipe);
     }
 
-    public function show(Recipe $recipe): Response
+    public function show(Request $request, Recipe $recipe): Response
     {
         $this->authorize('view', $recipe);
 
-        $recipe->load(['ingredients', 'steps', 'cookbooks', 'primaryImage']);
-
         return Inertia::render('recipes/Show', [
+            'recipe' => $this->recipeData($recipe),
+            'isOnShoppingList' => $request->user()->shoppingListItems()->where('recipe_id', $recipe->id)->exists(),
+        ]);
+    }
+
+    /**
+     * Full-screen, step-by-step cook mode for a recipe.
+     */
+    public function cook(Recipe $recipe): Response
+    {
+        $this->authorize('view', $recipe);
+
+        return Inertia::render('recipes/Cook', [
             'recipe' => $this->recipeData($recipe),
         ]);
     }
 
-    public function edit(Recipe $recipe): Response
+    public function edit(Request $request, Recipe $recipe): Response
     {
         $this->authorize('update', $recipe);
 
-        $recipe->load(['ingredients', 'steps', 'cookbooks', 'primaryImage']);
-
         return Inertia::render('recipes/Edit', [
             'recipe' => $this->recipeData($recipe),
-            'availableCookbooks' => $this->availableCookbooks(request()),
+            'availableCookbooks' => $this->availableCookbooks($request),
         ]);
     }
 
     public function update(UpdateRecipeRequest $request, Recipe $recipe): RedirectResponse
     {
-        $this->authorize('update', $recipe);
-
-        $storedFiles = [];
-        $filesToDelete = [];
-
-        try {
-            DB::transaction(function () use ($request, $recipe, &$storedFiles, &$filesToDelete): void {
-                $validated = $request->validated();
-
-                $recipe->update($this->recipeAttributes($validated, $recipe));
-                $this->syncRecipeDetails($recipe, $validated);
-                $recipe->cookbooks()->sync($validated['cookbook_ids'] ?? []);
-
-                $imageSync = $this->syncRecipePrimaryImage->sync(
-                    $recipe,
-                    $request->file('image'),
-                    $validated['image_alt'] ?? null,
-                    (bool) ($validated['remove_image'] ?? false),
-                );
-
-                $storedFiles = $imageSync['stored'];
-                $filesToDelete = $imageSync['deleted'];
-
-                DB::afterCommit(fn () => $this->syncRecipePrimaryImage->cleanup($filesToDelete));
-            });
-        } catch (Throwable $throwable) {
-            $this->syncRecipePrimaryImage->cleanup($storedFiles);
-
-            throw $throwable;
-        }
+        $this->persist($request, $recipe);
 
         return to_route('recipes.edit', $recipe);
     }
@@ -152,9 +109,7 @@ class RecipeController extends Controller
         $this->authorize('delete', $recipe);
 
         DB::transaction(function () use ($recipe): void {
-            $recipe->load('images');
-
-            $filesToDelete = $this->syncRecipePrimaryImage->filesForRecipe($recipe);
+            $filesToDelete = $this->syncRecipePrimaryImage->filesForRecipe($recipe->load('images'));
 
             $recipe->delete();
 
@@ -164,49 +119,80 @@ class RecipeController extends Controller
         return to_route('recipes.index');
     }
 
-    private function recipeListData(Recipe $recipe): array
+    /**
+     * Save the recipe with its ingredients, steps, cookbooks, and image in one transaction.
+     *
+     * Newly stored image files are removed again if anything fails; replaced files are
+     * only deleted once the transaction has committed.
+     */
+    private function persist(StoreRecipeRequest|UpdateRecipeRequest $request, Recipe $recipe): Recipe
     {
-        return [
-            'id' => $recipe->id,
-            'title' => $recipe->title,
-            'description' => $recipe->description,
-            'servings' => $recipe->servings,
-            'prep_minutes' => $recipe->prep_minutes,
-            'cook_minutes' => $recipe->cook_minutes,
-            'status' => $recipe->status,
-            'visibility' => $recipe->visibility,
-            'published_at' => $recipe->published_at,
-            'ingredients_count' => $recipe->ingredients_count,
-            'steps_count' => $recipe->steps_count,
-            'primary_image' => $this->imageData($recipe->primaryImage, $recipe->title),
-            'cookbooks' => $recipe->cookbooks
-                ->map(fn (Cookbook $cookbook): array => [
-                    'id' => $cookbook->id,
-                    'name' => $cookbook->name,
-                ])
-                ->all(),
-            'updated_at' => $recipe->updated_at,
-        ];
+        $validated = $request->validated();
+        $storedFiles = [];
+
+        // An imported recipe's cover arrives as a link; an upload always wins.
+        $image = $request->file('image') ?? (filled($validated['image_url'] ?? null)
+            ? $this->downloadRecipeImage->download($validated['image_url'])
+            : null);
+
+        try {
+            return DB::transaction(function () use ($recipe, $validated, $image, &$storedFiles): Recipe {
+                $recipe->fill($this->recipeAttributes($validated, $recipe))->save();
+
+                $this->syncRecipeDetails($recipe, $validated);
+                $recipe->cookbooks()->sync($validated['cookbook_ids'] ?? []);
+
+                $imageSync = $this->syncRecipePrimaryImage->sync(
+                    $recipe,
+                    $image,
+                    $validated['image_alt'] ?? null,
+                    (bool) ($validated['remove_image'] ?? false),
+                );
+
+                $storedFiles = $imageSync['stored'];
+
+                DB::afterCommit(fn () => $this->syncRecipePrimaryImage->cleanup($imageSync['deleted']));
+
+                return $recipe;
+            });
+        } catch (Throwable $throwable) {
+            $this->syncRecipePrimaryImage->cleanup($storedFiles);
+
+            throw $throwable;
+        } finally {
+            if ($image !== null && $image !== $request->file('image')) {
+                @unlink($image->getPathname());
+            }
+        }
     }
 
-    private function recipeAttributes(array $validated, ?Recipe $recipe = null): array
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function recipeAttributes(array $validated, Recipe $recipe): array
     {
-        $status = $validated['status'];
+        $isPublished = $validated['status'] === Recipe::STATUS_PUBLISHED;
 
         return [
             'title' => $validated['title'],
-            'description' => $validated['description'] ?: null,
-            'servings' => $validated['servings'] ?: null,
-            'prep_minutes' => $validated['prep_minutes'] ?: null,
-            'cook_minutes' => $validated['cook_minutes'] ?: null,
-            'status' => $status,
+            'description' => $validated['description'] ?? null,
+            'notes' => $validated['notes'] ?? null,
+            'source_url' => $validated['source_url'] ?? null,
+            'servings' => $validated['servings'] ?? null,
+            'prep_minutes' => $validated['prep_minutes'] ?? null,
+            'cook_minutes' => $validated['cook_minutes'] ?? null,
+            'status' => $validated['status'],
             'visibility' => $validated['visibility'],
-            'published_at' => $status === Recipe::STATUS_PUBLISHED
-                ? $recipe?->published_at ?? now()
-                : null,
+            'published_at' => $isPublished ? ($recipe->published_at ?? now()) : null,
         ];
     }
 
+    /**
+     * Replace the ingredients and steps with the submitted rows, keeping their order.
+     *
+     * @param  array<string, mixed>  $validated
+     */
     private function syncRecipeDetails(Recipe $recipe, array $validated): void
     {
         $recipe->ingredients()->delete();
@@ -217,10 +203,10 @@ class RecipeController extends Controller
                 ->values()
                 ->map(fn (array $ingredient, int $index): array => [
                     'position' => $index + 1,
-                    'amount' => $ingredient['amount'] ?: null,
-                    'unit' => $ingredient['unit'] ?: null,
+                    'amount' => $ingredient['amount'] ?? null,
+                    'unit' => $ingredient['unit'] ?? null,
                     'name' => $ingredient['name'],
-                    'notes' => $ingredient['notes'] ?: null,
+                    'notes' => $ingredient['notes'] ?? null,
                 ])
                 ->all()
         );
@@ -236,7 +222,12 @@ class RecipeController extends Controller
         );
     }
 
-    private function recipeData(Recipe $recipe): array
+    /**
+     * Fields shared by the recipe list and detail payloads.
+     *
+     * @return array<string, mixed>
+     */
+    private function recipeSummary(Recipe $recipe): array
     {
         return [
             'id' => $recipe->id,
@@ -248,17 +239,37 @@ class RecipeController extends Controller
             'status' => $recipe->status,
             'visibility' => $recipe->visibility,
             'published_at' => $recipe->published_at,
-            'created_at' => $recipe->created_at,
             'updated_at' => $recipe->updated_at,
-            'primary_image' => $this->imageData($recipe->primaryImage, $recipe->title),
+            'primary_image' => $recipe->primaryImage?->toPayload($recipe->title),
             'cookbooks' => $recipe->cookbooks
                 ->map(fn (Cookbook $cookbook): array => [
                     'id' => $cookbook->id,
                     'name' => $cookbook->name,
                 ])
                 ->all(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function recipeData(Recipe $recipe): array
+    {
+        $recipe->load(['ingredients', 'steps', 'cookbooks', 'primaryImage', 'latestCook']);
+        $recipe->loadCount('cooks');
+
+        return [
+            ...$this->recipeSummary($recipe),
+            'created_at' => $recipe->created_at,
+            'notes' => $recipe->notes,
+            'source_url' => $recipe->source_url,
+            'cooks_count' => $recipe->cooks_count,
+            'last_cook' => $recipe->latestCook ? [
+                'verdict' => $recipe->latestCook->verdict,
+                'cooked_at' => $recipe->latestCook->created_at,
+            ] : null,
             'ingredients' => $recipe->ingredients
-                ->map(fn ($ingredient): array => [
+                ->map(fn (RecipeIngredient $ingredient): array => [
                     'id' => $ingredient->id,
                     'position' => $ingredient->position,
                     'amount' => $ingredient->amount,
@@ -268,7 +279,7 @@ class RecipeController extends Controller
                 ])
                 ->all(),
             'steps' => $recipe->steps
-                ->map(fn ($step): array => [
+                ->map(fn (RecipeStep $step): array => [
                     'id' => $step->id,
                     'position' => $step->position,
                     'instruction' => $step->instruction,
@@ -277,41 +288,19 @@ class RecipeController extends Controller
         ];
     }
 
+    /**
+     * @return list<array{id: int, name: string}>
+     */
     private function availableCookbooks(Request $request): array
     {
         return $request->user()
             ->cookbooks()
             ->orderBy('name')
-            ->get()
+            ->get(['id', 'name'])
             ->map(fn (Cookbook $cookbook): array => [
                 'id' => $cookbook->id,
                 'name' => $cookbook->name,
             ])
             ->all();
-    }
-
-    private function imageData(?RecipeImage $image, string $fallbackAlt): ?array
-    {
-        if (! $image instanceof RecipeImage) {
-            return null;
-        }
-
-        return [
-            'id' => $image->id,
-            'url' => $this->storageUrl($image->disk, $image->path),
-            'thumb_url' => $this->storageUrl($image->disk, $image->thumb_path),
-            'alt' => $image->alt ?: $fallbackAlt,
-            'width' => $image->width,
-            'height' => $image->height,
-        ];
-    }
-
-    private function storageUrl(string $disk, string $path): string
-    {
-        if ($disk === 'public') {
-            return '/storage/'.ltrim($path, '/');
-        }
-
-        return Storage::disk($disk)->url($path);
     }
 }

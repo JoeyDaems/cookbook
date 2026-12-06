@@ -17,14 +17,14 @@ defineProps<{
 
 <template>
     <AuthLayout
-        title="Forgot password"
-        description="Enter your email to receive a password reset link"
+        title="Forgot your password?"
+        description="It happens. We'll email you a link to set a new one."
     >
-        <Head title="Forgot password" />
+        <Head title="Forgot your password?" />
 
         <div
             v-if="status"
-            class="mb-4 text-center text-sm font-medium text-green-600"
+            class="mb-6 rounded-2xl bg-secondary px-4 py-3 font-medium text-secondary-foreground"
         >
             {{ status }}
         </div>
@@ -46,6 +46,8 @@ defineProps<{
 
                 <div class="my-6 flex items-center justify-start">
                     <Button
+                        variant="ink"
+                        size="lg"
                         class="w-full"
                         :disabled="processing"
                         data-test="email-password-reset-link-button"

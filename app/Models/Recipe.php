@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'user_id',
     'title',
     'description',
+    'notes',
+    'source_url',
     'servings',
     'prep_minutes',
     'cook_minutes',
@@ -63,6 +65,16 @@ class Recipe extends Model
     public function cookbooks(): BelongsToMany
     {
         return $this->belongsToMany(Cookbook::class);
+    }
+
+    public function cooks(): HasMany
+    {
+        return $this->hasMany(RecipeCook::class);
+    }
+
+    public function latestCook(): HasOne
+    {
+        return $this->hasOne(RecipeCook::class)->latestOfMany();
     }
 
     public function images(): HasMany

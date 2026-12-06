@@ -31,10 +31,17 @@ export type RecipePrimaryImage = {
     height: number;
 };
 
+export type RecipeCookVerdict = 'again' | 'tweaks';
+
 export type Recipe = {
     id: number;
     title: string;
     description: string | null;
+    /** Private to the owner: kitchen notes and what to change next time. */
+    notes: string | null;
+    source_url: string | null;
+    cooks_count: number;
+    last_cook: { verdict: RecipeCookVerdict | null; cooked_at: string } | null;
     servings: number | null;
     prep_minutes: number | null;
     cook_minutes: number | null;
@@ -77,15 +84,33 @@ export type RecipeFormStep = {
     instruction: string;
 };
 
+/** A recipe read from a link, before it is checked and saved. */
+export type ImportedRecipe = {
+    title: string;
+    description: string | null;
+    servings: number | null;
+    prep_minutes: number | null;
+    cook_minutes: number | null;
+    ingredients: string[];
+    steps: string[];
+    image_url: string | null;
+    source_url: string | null;
+    read_from: 'url' | 'photo' | 'text';
+};
+
 export type RecipeFormData = {
     title: string;
     description: string;
+    notes: string;
+    source_url: string;
     servings: string;
     prep_minutes: string;
     cook_minutes: string;
     status: RecipeStatus;
     visibility: RecipeVisibility;
     image: File | null;
+    /** A photo on another site (an imported recipe's cover), downloaded on save. */
+    image_url: string;
     image_alt: string;
     remove_image: boolean;
     cookbook_ids: number[];

@@ -2,34 +2,22 @@
 import { Head } from '@inertiajs/vue3';
 import AppearanceTabs from '@/components/AppearanceTabs.vue';
 import Heading from '@/components/Heading.vue';
-import AppLayout from '@/layouts/AppLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
-import { edit } from '@/routes/appearance';
-import type { BreadcrumbItem } from '@/types';
-
-const breadcrumbItems: BreadcrumbItem[] = [
-    {
-        title: 'Appearance settings',
-        href: edit(),
-    },
-];
 </script>
 
 <template>
-    <AppLayout :breadcrumbs="breadcrumbItems">
+    <SettingsLayout>
         <Head title="Appearance settings" />
 
-        <h1 class="sr-only">Appearance settings</h1>
-
-        <SettingsLayout>
-            <div class="space-y-6">
-                <Heading
-                    variant="small"
-                    title="Appearance settings"
-                    description="Update your account's appearance settings"
-                />
-                <AppearanceTabs />
-            </div>
-        </SettingsLayout>
-    </AppLayout>
+        <section
+            class="flex flex-col gap-6 rounded-3xl border border-border bg-card p-6 sm:p-8"
+        >
+            <Heading
+                variant="small"
+                title="Appearance"
+                description="Dark mode is easier on the eyes in a dim kitchen."
+            />
+            <AppearanceTabs />
+        </section>
+    </SettingsLayout>
 </template>

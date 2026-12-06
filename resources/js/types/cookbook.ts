@@ -16,6 +16,9 @@ export type CookbookRecipeListItem = {
     id: number;
     title: string;
     description: string | null;
+    servings: number | null;
+    prep_minutes: number | null;
+    cook_minutes: number | null;
     status: RecipeStatus;
     visibility: RecipeVisibility;
     ingredients_count: number;

@@ -6,16 +6,20 @@ use App\Http\Requests\StoreCookbookRequest;
 use App\Http\Requests\UpdateCookbookRequest;
 use App\Models\Cookbook;
 use App\Models\Recipe;
-use App\Models\RecipeImage;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class CookbookController extends Controller
 {
+    /**
+     * How many recipe photos make up a cookbook's cover on the index page.
+     */
+    private const COVER_IMAGE_COUNT = 3;
+
     public function index(Request $request): Response
     {
         $this->authorize('viewAny', Cookbook::class);
@@ -31,9 +35,9 @@ class CookbookController extends Controller
                 'name' => $cookbook->name,
                 'recipes_count' => $cookbook->recipes_count,
                 'cover_images' => $cookbook->recipes
-                    ->map(fn (Recipe $recipe): ?array => $this->imageData($recipe->primaryImage, $recipe->title))
+                    ->map(fn (Recipe $recipe): ?array => $recipe->primaryImage?->toPayload($recipe->title))
                     ->filter()
-                    ->take(3)
+                    ->take(self::COVER_IMAGE_COUNT)
                     ->values()
                     ->all(),
                 'updated_at' => $cookbook->updated_at,
@@ -42,15 +46,6 @@ class CookbookController extends Controller
 
         return Inertia::render('cookbooks/Index', [
             'cookbooks' => $cookbooks,
-        ]);
-    }
-
-    public function create(Request $request): Response
-    {
-        $this->authorize('create', Cookbook::class);
-
-        return Inertia::render('cookbooks/Create', [
-            'availableRecipes' => $this->availableRecipes($request),
         ]);
     }
 
@@ -68,36 +63,14 @@ class CookbookController extends Controller
             return $cookbook;
         });
 
-        return to_route('cookbooks.edit', $cookbook);
+        return to_route('cookbooks.show', $cookbook);
     }
 
-    public function show(Cookbook $cookbook): Response
+    public function show(Request $request, Cookbook $cookbook): Response
     {
         $this->authorize('view', $cookbook);
 
-        $cookbook->load([
-            'recipes' => fn ($query) => $query
-                ->with('primaryImage')
-                ->withCount(['ingredients', 'steps'])
-                ->latest('updated_at'),
-        ]);
-
         return Inertia::render('cookbooks/Show', [
-            'cookbook' => $this->cookbookData($cookbook),
-        ]);
-    }
-
-    public function edit(Request $request, Cookbook $cookbook): Response
-    {
-        $this->authorize('update', $cookbook);
-
-        $cookbook->load([
-            'recipes' => fn ($query) => $query
-                ->withCount(['ingredients', 'steps'])
-                ->latest('updated_at'),
-        ]);
-
-        return Inertia::render('cookbooks/Edit', [
             'cookbook' => $this->cookbookData($cookbook),
             'availableRecipes' => $this->availableRecipes($request),
         ]);
@@ -105,8 +78,6 @@ class CookbookController extends Controller
 
     public function update(UpdateCookbookRequest $request, Cookbook $cookbook): RedirectResponse
     {
-        $this->authorize('update', $cookbook);
-
         DB::transaction(function () use ($request, $cookbook): void {
             $validated = $request->validated();
 
@@ -117,7 +88,7 @@ class CookbookController extends Controller
             $cookbook->recipes()->sync($validated['recipe_ids'] ?? []);
         });
 
-        return to_route('cookbooks.edit', $cookbook);
+        return to_route('cookbooks.show', $cookbook);
     }
 
     public function destroy(Cookbook $cookbook): RedirectResponse
@@ -129,73 +100,69 @@ class CookbookController extends Controller
         return to_route('cookbooks.index');
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function cookbookData(Cookbook $cookbook): array
     {
+        $cookbook->load(['recipes' => fn (Relation $query) => $this->withSummaryData($query)]);
+
         return [
             'id' => $cookbook->id,
             'name' => $cookbook->name,
             'created_at' => $cookbook->created_at,
             'updated_at' => $cookbook->updated_at,
             'recipes' => $cookbook->recipes
-                ->map(fn (Recipe $recipe): array => [
-                    'id' => $recipe->id,
-                    'title' => $recipe->title,
-                    'description' => $recipe->description,
-                    'status' => $recipe->status,
-                    'visibility' => $recipe->visibility,
-                    'ingredients_count' => $recipe->ingredients_count,
-                    'steps_count' => $recipe->steps_count,
-                    'primary_image' => $this->imageData($recipe->primaryImage, $recipe->title),
-                    'updated_at' => $recipe->updated_at,
-                ])
+                ->map(fn (Recipe $recipe): array => $this->recipeSummary($recipe))
                 ->all(),
         ];
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     private function availableRecipes(Request $request): array
     {
-        return $request->user()
-            ->recipes()
-            ->with('primaryImage')
-            ->withCount(['ingredients', 'steps'])
-            ->latest('updated_at')
+        return $this->withSummaryData($request->user()->recipes())
             ->get()
-            ->map(fn (Recipe $recipe): array => [
-                'id' => $recipe->id,
-                'title' => $recipe->title,
-                'description' => $recipe->description,
-                'status' => $recipe->status,
-                'visibility' => $recipe->visibility,
-                'ingredients_count' => $recipe->ingredients_count,
-                'steps_count' => $recipe->steps_count,
-                'primary_image' => $this->imageData($recipe->primaryImage, $recipe->title),
-                'updated_at' => $recipe->updated_at,
-            ])
+            ->map(fn (Recipe $recipe): array => $this->recipeSummary($recipe))
             ->all();
     }
 
-    private function imageData(?RecipeImage $image, string $fallbackAlt): ?array
+    /**
+     * Eager load what recipeSummary() reads, newest first.
+     *
+     * @template TRelation of Relation
+     *
+     * @param  TRelation  $query
+     * @return TRelation
+     */
+    private function withSummaryData(Relation $query): Relation
     {
-        if ($image === null) {
-            return null;
-        }
-
-        return [
-            'id' => $image->id,
-            'url' => $this->storageUrl($image->disk, $image->path),
-            'thumb_url' => $this->storageUrl($image->disk, $image->thumb_path),
-            'alt' => $image->alt ?: $fallbackAlt,
-            'width' => $image->width,
-            'height' => $image->height,
-        ];
+        return $query
+            ->with('primaryImage')
+            ->withCount(['ingredients', 'steps'])
+            ->latest('updated_at');
     }
 
-    private function storageUrl(string $disk, string $path): string
+    /**
+     * @return array<string, mixed>
+     */
+    private function recipeSummary(Recipe $recipe): array
     {
-        if ($disk === 'public') {
-            return '/storage/'.ltrim($path, '/');
-        }
-
-        return Storage::disk($disk)->url($path);
+        return [
+            'id' => $recipe->id,
+            'title' => $recipe->title,
+            'description' => $recipe->description,
+            'servings' => $recipe->servings,
+            'prep_minutes' => $recipe->prep_minutes,
+            'cook_minutes' => $recipe->cook_minutes,
+            'status' => $recipe->status,
+            'visibility' => $recipe->visibility,
+            'ingredients_count' => $recipe->ingredients_count,
+            'steps_count' => $recipe->steps_count,
+            'primary_image' => $recipe->primaryImage?->toPayload($recipe->title),
+            'updated_at' => $recipe->updated_at,
+        ];
     }
 }

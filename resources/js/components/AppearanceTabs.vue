@@ -1,33 +1,68 @@
 <script setup lang="ts">
-import { Monitor, Moon, Sun } from '@lucide/vue';
 import { useAppearance } from '@/composables/useAppearance';
 
 const { appearance, updateAppearance } = useAppearance();
 
-const tabs = [
-    { value: 'light', Icon: Sun, label: 'Light' },
-    { value: 'dark', Icon: Moon, label: 'Dark' },
-    { value: 'system', Icon: Monitor, label: 'System' },
+// Each option shows a tiny page in its colours; "system" is split in half.
+const options = [
+    { value: 'light', label: 'Light' },
+    { value: 'dark', label: 'Dark' },
+    { value: 'system', label: 'Match my device' },
 ] as const;
 </script>
 
 <template>
     <div
-        class="inline-flex gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-800"
+        role="radiogroup"
+        aria-label="Theme"
+        class="grid grid-cols-1 gap-3 sm:grid-cols-3"
     >
         <button
-            v-for="{ value, Icon, label } in tabs"
-            :key="value"
-            @click="updateAppearance(value)"
-            :class="[
-                'flex items-center rounded-md px-3.5 py-1.5 transition-colors',
-                appearance === value
-                    ? 'bg-white dark:bg-neutral-700 dark:text-neutral-100'
-                    : 'text-neutral-500 hover:bg-neutral-200/60 hover:text-black dark:text-neutral-400 dark:hover:bg-neutral-700/60',
-            ]"
+            v-for="option in options"
+            :key="option.value"
+            type="button"
+            role="radio"
+            :aria-checked="appearance === option.value"
+            class="flex flex-col gap-3 rounded-2xl border p-3 text-left font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+            :class="
+                appearance === option.value
+                    ? 'border-foreground'
+                    : 'border-border hover:bg-accent'
+            "
+            @click="updateAppearance(option.value)"
         >
-            <component :is="Icon" class="-ml-1 h-4 w-4" />
-            <span class="ml-1.5 text-sm">{{ label }}</span>
+            <span
+                aria-hidden="true"
+                class="relative flex h-20 overflow-hidden rounded-xl border border-border"
+            >
+                <span
+                    v-if="option.value !== 'dark'"
+                    class="flex flex-1 items-end bg-[#fbfaf6] p-2.5"
+                >
+                    <span
+                        class="font-display text-2xl leading-none text-[#1b1b18]"
+                    >
+                        Aa
+                    </span>
+                    <span
+                        class="mb-1 ml-auto size-3 rounded-full bg-[#b83a1e]"
+                    />
+                </span>
+                <span
+                    v-if="option.value !== 'light'"
+                    class="flex flex-1 items-end bg-[#141411] p-2.5"
+                >
+                    <span
+                        class="font-display text-2xl leading-none text-[#f3efe6]"
+                    >
+                        Aa
+                    </span>
+                    <span
+                        class="mb-1 ml-auto size-3 rounded-full bg-[#e46a4c]"
+                    />
+                </span>
+            </span>
+            <span class="px-1">{{ option.label }}</span>
         </button>
     </div>
 </template>

@@ -9,6 +9,9 @@ defineProps<{
 
 <template>
     <AuthLayout :title="title" :description="description">
+        <template v-if="$slots.title" #title>
+            <slot name="title" />
+        </template>
         <slot />
     </AuthLayout>
 </template>

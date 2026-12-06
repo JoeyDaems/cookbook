@@ -20,10 +20,10 @@ const inputEmail = ref(props.email);
 
 <template>
     <AuthLayout
-        title="Reset password"
-        description="Please enter your new password below"
+        title="Set a new password"
+        description="Pick something long and hard to guess."
     >
-        <Head title="Reset password" />
+        <Head title="Set a new password" />
 
         <Form
             v-bind="update.form()"
@@ -74,6 +74,8 @@ const inputEmail = ref(props.email);
                 </div>
 
                 <Button
+                    variant="ink"
+                    size="lg"
                     type="submit"
                     class="mt-4 w-full"
                     :disabled="processing"
